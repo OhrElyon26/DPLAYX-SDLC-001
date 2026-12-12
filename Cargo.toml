@@ -1,0 +1,23 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/win32-abi",
+    "crates/com-runtime",
+    "crates/dplay-types",
+    "crates/dplay2",
+    "crates/dplay3",
+    "crates/dplay4",
+    "crates/dplay-lobby",
+    "crates/dplay8",
+    "crates/address-engine",
+    "crates/session-engine",
+    "crates/player-engine",
+    "crates/group-engine",
+    "crates/message-engine",
+    "crates/protocol-dp4",
+    "crates/protocol-dp8",
+    "crates/provider-api",
+    "crates/transport",
+    "crates/diagnostics",
+    "dll/dplayx",
+]

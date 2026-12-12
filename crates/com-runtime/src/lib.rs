@@ -1,0 +1,644 @@
+//! COM runtime for DPlayX Rust (Blueprint Phase 9 foundation, DOC-005 §2–3).
+//!
+//! Foundation scope plus Phase 10 slice 1: singleton DirectPlay object
+//! with QueryInterface/AddRef/Release, class factory, size-probe contracts
+//! (slots 14/18/19), local session/player lifecycle (slots 4/6/9/12/21-24/
+//! 31/35), and a minimal lobby object with a real EnumAddress (slot 5).
+//! Remaining slots are arity-correct DPERR_UNSUPPORTED stubs (generated
+//! stubs in `vtable4a`) until their implementations land.
+
+#![allow(unknown_lints, clippy::missing_safety_doc)] // FFI surface safety contracts are in DOC-005 §1; per-fn docs would duplicate the ICD
+
+pub mod lobby;
+pub mod session;
+pub mod transport;
+pub mod vtable4a;
+
+use std::ffi::c_void;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{OnceLock, RwLock};
+
+use dplay_types::{DpCaps, Guid, HResult, guids, hresults};
+use win32_abi::{append_chunk, catch_ffi, read_u32, write_u32};
+
+use vtable4a::DpVtbl4A;
+
+pub const IID_IUNKNOWN: Guid = Guid::new(
+    0x00000000,
+    0x0000,
+    0x0000,
+    [0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46],
+);
+pub const IID_ICLASSFACTORY: Guid = Guid::new(
+    0x00000001,
+    0x0000,
+    0x0000,
+    [0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46],
+);
+pub const CLASS_E_NOAGGREGATION_RAW: u32 = 0x8004_0110;
+
+/// The 8-IID QueryInterface whitelist observed in the oracle (EV-004).
+pub fn qi_whitelisted(iid: &Guid) -> bool {
+    [
+        IID_IUNKNOWN,
+        guids::IID_IDirectPlay,
+        guids::IID_IDirectPlay2,
+        guids::IID_IDirectPlay2A,
+        guids::IID_IDirectPlay3,
+        guids::IID_IDirectPlay3A,
+        guids::IID_IDirectPlay4,
+        guids::IID_IDirectPlay4A,
+    ]
+    .contains(iid)
+}
+
+pub fn lobby_iid(iid: &Guid) -> bool {
+    [
+        guids::IID_IDirectPlayLobby,
+        guids::IID_IDirectPlayLobbyA,
+        guids::IID_IDirectPlayLobby2,
+        guids::IID_IDirectPlayLobby2A,
+        guids::IID_IDirectPlayLobby3,
+        guids::IID_IDirectPlayLobby3A,
+    ]
+    .contains(iid)
+}
+
+// ---------------------------------------------------------------- object
+
+pub struct DpObject {
+    refcount: AtomicU32,
+    provider: RwLock<Guid>,
+    pub session: std::sync::Mutex<session::SessionInner>,
+}
+
+static OBJECT: OnceLock<DpObject> = OnceLock::new();
+
+pub(crate) fn object() -> &'static DpObject {
+    OBJECT.get_or_init(|| DpObject {
+        refcount: AtomicU32::new(1),
+        provider: RwLock::new(guids::DPSPGUID_MODEM),
+        session: std::sync::Mutex::new(session::SessionInner::new()),
+    })
+}
+
+/// Canonical singleton object pointer (same identity for every IID, MO-03).
+pub fn object_ptr() -> *mut c_void {
+    object() as *const DpObject as *mut c_void
+}
+
+pub fn record_provider(guid: &Guid) {
+    let mut w = object().provider.write().unwrap_or_else(|e| e.into_inner());
+    *w = *guid;
+}
+
+pub fn recorded_provider() -> Guid {
+    *object().provider.read().unwrap_or_else(|e| e.into_inner())
+}
+
+fn addref_count() -> u32 {
+    object().refcount.fetch_add(1, Ordering::SeqCst) + 1
+}
+
+/// Release never frees and always returns 1 (MO-02): decrement toward
+/// the clamp at 1, but the return value is constantly 1 (archive-observed
+/// quirk the caps probe relies on).
+fn release_count() -> u32 {
+    let obj = object();
+    loop {
+        let cur = obj.refcount.load(Ordering::SeqCst);
+        if cur <= 1 {
+            return 1;
+        }
+        if obj
+            .refcount
+            .compare_exchange(cur, cur - 1, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+        {
+            return 1;
+        }
+    }
+}
+
+// ------------------------------------------------------------ address list
+
+pub const ADDRESS_LIST_SIZE: usize = 105;
+const MODEM_PAYLOAD: &[u8] = b"Direct Cable Connection\0\0";
+
+/// Build the exact 105-byte DPADDRESS chunk list (EV-003, MO-01):
+/// TotalSize(4) + ServiceProvider(16, echoed provider) + Modem(25, double-NUL).
+pub fn build_address_list(provider: &Guid) -> Vec<u8> {
+    let mut rest = Vec::new();
+    append_chunk(
+        &mut rest,
+        &guids::DPAID_ServiceProvider,
+        &provider_bytes(provider),
+    );
+    append_chunk(&mut rest, &guids::DPAID_Modem, MODEM_PAYLOAD);
+    let total = (rest.len() + 24) as u32;
+    let mut out = Vec::new();
+    append_chunk(&mut out, &guids::DPAID_TotalSize, &total.to_le_bytes());
+    out.extend_from_slice(&rest);
+    debug_assert_eq!(out.len(), ADDRESS_LIST_SIZE);
+    out
+}
+
+fn provider_bytes(g: &Guid) -> [u8; 16] {
+    win32_abi::guid_bytes(g)
+}
+
+/// Fill DPCAPS with the oracle-observed initial values (EV-016):
+/// dwSize=40, dwFlags=0, dwMaxBufferSize=-1, dwMaxQueueSize=0,
+/// dwMaxPlayers=0x10000, dwHundredBaud=0, dwLatency=0,
+/// dwMaxLocalPlayers=0x10000, dwHeaderLength=0, dwTimeout=0.
+/// DPCAPS dwFlags bit: set while this endpoint hosts (EV-049,
+/// shc-p2p-hd BUG-4 field report — a host that loses ISHOST after
+/// StartSession is treated as a client by the game).
+pub const DPCAPS_ISHOST: u32 = 0x0000_0002;
+
+pub fn fill_caps(caps: &mut DpCaps, is_host: bool) {
+    caps.dw_size = 40;
+    caps.dw_flags = if is_host { DPCAPS_ISHOST } else { 0 };
+    caps.dw_max_buffer_size = u32::MAX;
+    caps.dw_max_queue_size = 0;
+    caps.dw_max_players = 0x0001_0000;
+    caps.dw_hundred_baud = 0;
+    caps.dw_latency = 0;
+    caps.dw_max_local_players = 0x0001_0000;
+    caps.dw_header_length = 0;
+    caps.dw_timeout = 0;
+}
+
+/// DllCanUnloadNow predicate (EV-047, BUG-06): the DLL may unload
+/// only when no live references remain beyond the singleton floors
+/// (refcount 1), no session is Hosting/Joined, and no transport
+/// socket/listener exists. Previously hardcoded S_FALSE forever:
+/// safe against premature unload, but CoFreeUnusedLibraries could
+/// never release the DLL. Any doubt (poisoned lock) keeps S_FALSE.
+pub fn can_unload_now() -> bool {
+    if object().refcount.load(Ordering::SeqCst) > 1 {
+        return false;
+    }
+    if lobby::lobby_refcount() > 1 {
+        return false;
+    }
+    if transport::transport_active() {
+        return false;
+    }
+    match object().session.lock() {
+        Ok(g) => !matches!(
+            g.state,
+            session::SessionState::Hosting | session::SessionState::Joined
+        ),
+        Err(_) => false,
+    }
+}
+
+// ------------------------------------------------------------ extern slots
+
+pub unsafe extern "system" fn qi(
+    _this: *mut c_void,
+    iid: *const Guid,
+    ppv: *mut *mut c_void,
+) -> u32 {
+    // Panic containment (EV-034, REQ-ABI-005): vtable slots are
+    // entry points too — never unwind across the ABI boundary.
+    catch_ffi(|| unsafe { qi_impl(_this, iid, ppv) })
+}
+
+unsafe fn qi_impl(_this: *mut c_void, iid: *const Guid, ppv: *mut *mut c_void) -> u32 {
+    if ppv.is_null() {
+        return HResult::E_INVALIDARG.0;
+    }
+    unsafe { *ppv = std::ptr::null_mut() };
+    if iid.is_null() {
+        return HResult::E_INVALIDARG.0;
+    }
+    let iid_ref = unsafe { &*iid };
+    if qi_whitelisted(iid_ref) {
+        addref_count();
+        unsafe { *ppv = com_object_ptr() };
+        HResult::S_OK.0
+    } else {
+        hresults::DPERR_NOINTERFACE.0
+    }
+}
+
+pub unsafe extern "system" fn addref(_this: *mut c_void) -> u32 {
+    // Panic containment (EV-034, REQ-ABI-005): vtable slots are
+    // entry points too — never unwind across the ABI boundary.
+    catch_ffi(|| unsafe { addref_impl(_this) })
+}
+
+unsafe fn addref_impl(_this: *mut c_void) -> u32 {
+    addref_count()
+}
+
+pub unsafe extern "system" fn release(_this: *mut c_void) -> u32 {
+    // Panic containment (EV-034, REQ-ABI-005): vtable slots are
+    // entry points too — never unwind across the ABI boundary.
+    catch_ffi(|| unsafe { release_impl(_this) })
+}
+
+unsafe fn release_impl(_this: *mut c_void) -> u32 {
+    release_count()
+}
+
+/// Slot 14 GetCaps (DOC-005 §3.1): size-probe through dwFlags-as-pointer
+/// when caps is null (archive-observed quirk, INFERRED vs oracle).
+pub unsafe extern "system" fn get_caps(_this: *mut c_void, caps: *mut DpCaps, flags: u32) -> u32 {
+    // Panic containment (EV-034, REQ-ABI-005): vtable slots are
+    // entry points too — never unwind across the ABI boundary.
+    catch_ffi(|| unsafe { get_caps_impl(_this, caps, flags) })
+}
+
+unsafe fn get_caps_impl(_this: *mut c_void, caps: *mut DpCaps, flags: u32) -> u32 {
+    if caps.is_null() {
+        // Oracle ABI (EV-016 probe + winetest slot14): the second
+        // argument is a size-out pointer — probe callers pass its
+        // address and expect 40 written there with
+        // DPERR_BUFFERTOOSMALL. (shc-p2p-hd v1.0.7 field report:
+        // the retail game's caps probe passes a stack address here
+        // and crashes if the size is NOT written — their dll had a
+        // heuristic that skipped the write; ours always writes.)
+        // write_u32 is null-safe when the caller passes 0.
+        unsafe { write_u32(flags as *mut u32, 40) };
+        return hresults::DPERR_BUFFERTOOSMALL.0;
+    }
+    let target = unsafe { &mut *caps };
+    fill_caps(target, session::is_hosting());
+    HResult::S_OK.0
+}
+
+/// Slot 18 GetPlayerAddress: DPADDRESS chunk list, never DPCAPS (EV-003).
+pub unsafe extern "system" fn get_player_address(
+    _this: *mut c_void,
+    _id: u32,
+    data: *mut c_void,
+    size: *mut u32,
+) -> u32 {
+    // Panic containment (EV-034, REQ-ABI-005): vtable slots are
+    // entry points too — never unwind across the ABI boundary.
+    catch_ffi(|| unsafe { get_player_address_impl(_this, _id, data, size) })
+}
+
+unsafe fn get_player_address_impl(
+    _this: *mut c_void,
+    _id: u32,
+    data: *mut c_void,
+    size: *mut u32,
+) -> u32 {
+    let Some(have) = (unsafe { read_u32(size) }) else {
+        return HResult::E_INVALIDARG.0;
+    };
+    if data.is_null() || (have as usize) < ADDRESS_LIST_SIZE {
+        unsafe { write_u32(size, ADDRESS_LIST_SIZE as u32) };
+        return hresults::DPERR_BUFFERTOOSMALL.0;
+    }
+    let bytes = build_address_list(&recorded_provider());
+    let dst = data as *mut u8;
+    unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), dst, bytes.len()) };
+    unsafe { write_u32(size, bytes.len() as u32) };
+    HResult::S_OK.0
+}
+
+/// Slot 19 GetPlayerCaps: oracle requires preset dwSize==40 and flags
+/// with only bit0 permitted, else E_INVALIDARG (EV-016).
+pub unsafe extern "system" fn get_player_caps(
+    _this: *mut c_void,
+    _id: u32,
+    caps: *mut DpCaps,
+    flags: u32,
+) -> u32 {
+    // Panic containment (EV-034, REQ-ABI-005): vtable slots are
+    // entry points too — never unwind across the ABI boundary.
+    catch_ffi(|| unsafe { get_player_caps_impl(_this, _id, caps, flags) })
+}
+
+unsafe fn get_player_caps_impl(_this: *mut c_void, _id: u32, caps: *mut DpCaps, flags: u32) -> u32 {
+    if caps.is_null() || (flags & !1) != 0 {
+        return HResult::E_INVALIDARG.0;
+    }
+    let preset = unsafe { std::ptr::read_unaligned(caps as *const u32) };
+    if preset != 40 {
+        return HResult::E_INVALIDARG.0;
+    }
+    let target = unsafe { &mut *caps };
+    fill_caps(target, session::is_hosting());
+    HResult::S_OK.0
+}
+
+// ----------------------------------------------------------------- vtable
+
+pub static DP_VTABLE: DpVtbl4A = DpVtbl4A {
+    slot_0_query_interface: qi,
+    slot_1_add_ref: addref,
+    slot_2_release: release,
+    slot_3_add_player_to_group: session::add_player_to_group,
+    slot_4_close: session::close,
+    slot_5_create_group: session::create_group,
+    slot_6_create_player: session::create_player,
+    slot_7_delete_player_from_group: session::delete_player_from_group,
+    slot_8_destroy_group: session::destroy_group,
+    slot_9_destroy_player: session::destroy_player,
+    slot_10_enum_group_players: session::enum_group_players,
+    slot_11_enum_groups: session::enum_groups,
+    slot_12_enum_players: session::enum_players,
+    slot_13_enum_sessions: session::enum_sessions,
+    slot_14_get_caps: get_caps,
+    slot_15_get_group_data: session::get_group_data,
+    slot_16_get_group_name: session::get_group_name,
+    slot_17_get_message_count: session::get_message_count,
+    slot_18_get_player_address: get_player_address,
+    slot_19_get_player_caps: get_player_caps,
+    slot_20_get_player_data: session::get_player_data,
+    slot_21_get_player_name: session::get_player_name,
+    slot_22_get_session_desc: session::get_session_desc,
+    slot_23_initialize: session::initialize,
+    slot_24_open: session::open,
+    slot_25_receive: session::receive,
+    slot_26_send: session::send,
+    slot_27_set_group_data: session::set_group_data,
+    slot_28_set_group_name: session::set_group_name,
+    slot_29_set_player_data: session::set_player_data,
+    slot_30_set_player_name: session::set_player_name,
+    slot_31_set_session_desc: session::set_session_desc,
+    slot_32_add_group_to_group: session::add_group_to_group,
+    slot_33_create_group_in_group: session::create_group_in_group,
+    slot_34_delete_group_from_group: session::delete_group_from_group,
+    slot_35_enum_connections: session::enum_connections,
+    slot_36_enum_groups_in_group: session::enum_groups_in_group,
+    slot_37_get_group_connection_settings: session::get_group_connection_settings,
+    slot_38_initialize_connection: session::initialize_connection,
+    slot_39_secure_open: session::secure_open,
+    slot_40_send_chat_message: session::send_chat_message,
+    slot_41_set_group_connection_settings: session::set_group_connection_settings,
+    slot_42_start_session: session::start_session,
+    slot_43_get_group_flags: session::get_group_flags,
+    slot_44_get_group_parent: session::get_group_parent,
+    slot_45_get_player_account: session::get_player_account,
+    slot_46_get_player_flags: session::get_player_flags,
+    slot_47_get_group_owner: session::get_group_owner,
+    slot_48_set_group_owner: session::set_group_owner,
+    slot_49_send_ex: session::send_ex,
+    slot_50_get_message_queue: session::get_message_queue,
+    slot_51_cancel_message: session::cancel_message,
+    slot_52_cancel_priority: session::cancel_priority,
+};
+
+/// Object layout: first word is the vtable pointer (COM ABI).
+/// DpObject's first field is `refcount`, so `object_ptr` points at the
+/// object itself; callers must go through `object_vtable()` — the DLL
+/// layer returns `object_ptr()` and the first slot word is arranged by
+/// `DpObject` being represented with its vtable via `object_table()`:
+/// we instead expose the object as its own first word by storing the
+/// vtable pointer in a dedicated wrapper below.
+#[repr(C)]
+pub struct DpObjectHeader {
+    vtable: *const DpVtbl4A,
+    inner: *const DpObject,
+}
+
+// SAFETY: fields are immutable after OnceLock initialization and point to
+// statics; the header is only published once via OnceLock.
+unsafe impl Send for DpObjectHeader {}
+unsafe impl Sync for DpObjectHeader {}
+
+static OBJECT_HEADER: OnceLock<DpObjectHeader> = OnceLock::new();
+
+pub fn com_object_ptr() -> *mut c_void {
+    let h = OBJECT_HEADER.get_or_init(|| DpObjectHeader {
+        vtable: &DP_VTABLE,
+        inner: object(),
+    });
+    h as *const DpObjectHeader as *mut c_void
+}
+
+// ---------------------------------------------------------------- factory
+
+#[repr(C)]
+pub struct FactoryVtbl {
+    pub query_interface:
+        unsafe extern "system" fn(*mut c_void, *const Guid, *mut *mut c_void) -> u32,
+    pub add_ref: unsafe extern "system" fn(*mut c_void) -> u32,
+    pub release: unsafe extern "system" fn(*mut c_void) -> u32,
+    pub lock_server: unsafe extern "system" fn(*mut c_void, i32) -> u32,
+    pub create_instance:
+        unsafe extern "system" fn(*mut c_void, *mut c_void, *const Guid, *mut *mut c_void) -> u32,
+}
+
+pub struct FactoryObject {
+    #[allow(dead_code)]
+    refcount: AtomicU32,
+}
+
+static FACTORY: OnceLock<FactoryObject> = OnceLock::new();
+
+fn factory_obj() -> &'static FactoryObject {
+    FACTORY.get_or_init(|| FactoryObject {
+        refcount: AtomicU32::new(1),
+    })
+}
+
+pub unsafe extern "system" fn factory_qi(
+    _this: *mut c_void,
+    iid: *const Guid,
+    ppv: *mut *mut c_void,
+) -> u32 {
+    // Panic containment (EV-034, REQ-ABI-005): vtable slots are
+    // entry points too — never unwind across the ABI boundary.
+    catch_ffi(|| unsafe { factory_qi_impl(_this, iid, ppv) })
+}
+
+unsafe fn factory_qi_impl(_this: *mut c_void, iid: *const Guid, ppv: *mut *mut c_void) -> u32 {
+    if ppv.is_null() {
+        return HResult::E_INVALIDARG.0;
+    }
+    unsafe { *ppv = std::ptr::null_mut() };
+    if iid.is_null() {
+        return HResult::E_INVALIDARG.0;
+    }
+    let iid_ref = unsafe { &*iid };
+    if *iid_ref == IID_IUNKNOWN || *iid_ref == IID_ICLASSFACTORY {
+        factory_obj().refcount.fetch_add(1, Ordering::SeqCst);
+        unsafe { *ppv = factory_ptr() };
+        HResult::S_OK.0
+    } else {
+        hresults::DPERR_NOINTERFACE.0
+    }
+}
+
+pub unsafe extern "system" fn factory_addref(_this: *mut c_void) -> u32 {
+    // Panic containment (EV-034, REQ-ABI-005): vtable slots are
+    // entry points too — never unwind across the ABI boundary.
+    catch_ffi(|| unsafe { factory_addref_impl(_this) })
+}
+
+unsafe fn factory_addref_impl(_this: *mut c_void) -> u32 {
+    factory_obj().refcount.fetch_add(1, Ordering::SeqCst) + 1
+}
+
+pub unsafe extern "system" fn factory_release(_this: *mut c_void) -> u32 {
+    // Panic containment (EV-034, REQ-ABI-005): vtable slots are
+    // entry points too — never unwind across the ABI boundary.
+    catch_ffi(|| unsafe { factory_release_impl(_this) })
+}
+
+unsafe fn factory_release_impl(_this: *mut c_void) -> u32 {
+    let f = factory_obj();
+    loop {
+        let cur = f.refcount.load(Ordering::SeqCst);
+        if cur <= 1 {
+            return 1;
+        }
+        if f.refcount
+            .compare_exchange(cur, cur - 1, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+        {
+            return cur - 1;
+        }
+    }
+}
+
+pub unsafe extern "system" fn factory_lock_server(_this: *mut c_void, _lock: i32) -> u32 {
+    // Panic containment (EV-034, REQ-ABI-005): vtable slots are
+    // entry points too — never unwind across the ABI boundary.
+    catch_ffi(|| unsafe { factory_lock_server_impl(_this, _lock) })
+}
+
+unsafe fn factory_lock_server_impl(_this: *mut c_void, _lock: i32) -> u32 {
+    HResult::S_OK.0
+}
+
+pub unsafe extern "system" fn factory_create_instance(
+    _this: *mut c_void,
+    outer: *mut c_void,
+    iid: *const Guid,
+    out: *mut *mut c_void,
+) -> u32 {
+    // Panic containment (EV-034, REQ-ABI-005): vtable slots are
+    // entry points too — never unwind across the ABI boundary.
+    catch_ffi(|| unsafe { factory_create_instance_impl(_this, outer, iid, out) })
+}
+
+unsafe fn factory_create_instance_impl(
+    _this: *mut c_void,
+    outer: *mut c_void,
+    iid: *const Guid,
+    out: *mut *mut c_void,
+) -> u32 {
+    if out.is_null() {
+        return HResult::E_INVALIDARG.0;
+    }
+    unsafe { *out = std::ptr::null_mut() };
+    if !outer.is_null() {
+        return CLASS_E_NOAGGREGATION_RAW;
+    }
+    if iid.is_null() {
+        return HResult::E_INVALIDARG.0;
+    }
+    let iid_ref = unsafe { &*iid };
+    if qi_whitelisted(iid_ref) {
+        addref_count();
+        unsafe { *out = com_object_ptr() };
+        HResult::S_OK.0
+    } else if lobby_iid(iid_ref) {
+        lobby::lobby_addref_count();
+        unsafe { *out = lobby::lobby_ptr() };
+        HResult::S_OK.0
+    } else {
+        hresults::DPERR_NOINTERFACE.0
+    }
+}
+
+pub static FACTORY_VTABLE: FactoryVtbl = FactoryVtbl {
+    query_interface: factory_qi,
+    add_ref: factory_addref,
+    release: factory_release,
+    lock_server: factory_lock_server,
+    create_instance: factory_create_instance,
+};
+
+#[repr(C)]
+struct FactoryHeader {
+    vtable: *const FactoryVtbl,
+    inner: *const FactoryObject,
+}
+
+// SAFETY: same OnceLock-published immutable pattern as DpObjectHeader.
+unsafe impl Send for FactoryHeader {}
+unsafe impl Sync for FactoryHeader {}
+
+static FACTORY_HEADER: OnceLock<FactoryHeader> = OnceLock::new();
+
+pub fn factory_ptr() -> *mut c_void {
+    let h = FACTORY_HEADER.get_or_init(|| FactoryHeader {
+        vtable: &FACTORY_VTABLE,
+        inner: factory_obj(),
+    });
+    h as *const FactoryHeader as *mut c_void
+}
+
+/// DllGetClassObject logic (DOC-005 §2.3): validate CLSID, then IID.
+pub fn get_class_object(clsid: &Guid, iid: &Guid) -> Result<*mut c_void, u32> {
+    let valid = *clsid == guids::CLSID_DirectPlay || *clsid == guids::CLSID_DirectPlayLobby;
+    if !valid {
+        return Err(0x8004_0111); // CLASS_E_CLASSNOTAVAILABLE
+    }
+    if *iid == IID_ICLASSFACTORY {
+        Ok(factory_ptr())
+    } else {
+        Err(hresults::DPERR_NOINTERFACE.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn whitelist_shape() {
+        assert!(qi_whitelisted(&guids::IID_IDirectPlay4));
+        assert!(qi_whitelisted(&guids::IID_IDirectPlay4A));
+        assert!(!qi_whitelisted(&guids::IID_IDirectPlayLobby3));
+        assert!(lobby_iid(&guids::IID_IDirectPlayLobby3));
+    }
+
+    #[test]
+    fn address_list_is_exactly_105_with_expected_chunks() {
+        let bytes = build_address_list(&guids::DPSPGUID_MODEM);
+        assert_eq!(bytes.len(), 105);
+        // chunk 0 at 0: DPAID_TotalSize, payload = 105
+        assert_eq!(&bytes[16..20], &4u32.to_le_bytes());
+        assert_eq!(&bytes[20..24], &105u32.to_le_bytes());
+        // chunk 1 at 24: DPAID_ServiceProvider (guid d1 0x07d916c0 LE first byte c0)
+        assert_eq!(bytes[24], 0xc0);
+        assert_eq!(&bytes[40..44], &16u32.to_le_bytes());
+        // chunk 2 at 60: DPAID_Modem, 25-byte double-NUL payload ends the buffer
+        assert_eq!(&bytes[76..80], &25u32.to_le_bytes());
+        assert_eq!(&bytes[80..103], b"Direct Cable Connection");
+        assert_eq!(&bytes[103..105], &[0, 0]);
+    }
+
+    #[test]
+    fn caps_fill_matches_oracle_values() {
+        let mut caps = DpCaps {
+            dw_size: 0,
+            dw_flags: 9,
+            dw_max_buffer_size: 9,
+            dw_max_queue_size: 9,
+            dw_max_players: 9,
+            dw_hundred_baud: 9,
+            dw_latency: 9,
+            dw_max_local_players: 9,
+            dw_header_length: 9,
+            dw_timeout: 9,
+        };
+        fill_caps(&mut caps, false);
+        assert_eq!(caps.dw_size, 40);
+        assert_eq!(caps.dw_max_buffer_size, u32::MAX);
+        assert_eq!(caps.dw_max_players, 0x0001_0000);
+        assert_eq!(caps.dw_max_local_players, 0x0001_0000);
+        assert_eq!(caps.dw_flags, 0);
+    }
+}

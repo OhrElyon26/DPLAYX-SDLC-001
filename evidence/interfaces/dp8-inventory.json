@@ -1,0 +1,270 @@
+{
+ "provenance_files": {
+  "dplay8.h": {
+   "sha256": "9c7537661ece752fe1b64ab5820a21a2d8347dde84374a7253dccb298db05c06",
+   "source_url": "https://raw.githubusercontent.com/reactos/reactos/master/sdk/include/psdk/dplay8.h",
+   "bytes": 60531
+  },
+  "dpaddr.h": {
+   "sha256": "9794532393091222164e8a55860a7f17b4221ee2b9f68609468967942632f099",
+   "source_url": "https://raw.githubusercontent.com/reactos/reactos/master/sdk/include/psdk/dpaddr.h",
+   "bytes": 17870
+  }
+ },
+ "interfaces": {
+  "IDirectPlay8Client": {
+   "file": "dplay8.h",
+   "method_count": 19,
+   "methods": [
+    "Initialize",
+    "EnumServiceProviders",
+    "EnumHosts",
+    "CancelAsyncOperation",
+    "Connect",
+    "Send",
+    "GetSendQueueInfo",
+    "GetApplicationDesc",
+    "SetClientInfo",
+    "GetServerInfo",
+    "GetServerAddress",
+    "Close",
+    "ReturnBuffer",
+    "GetCaps",
+    "SetCaps",
+    "SetSPCaps",
+    "GetSPCaps",
+    "GetConnectionInfo",
+    "RegisterLobby"
+   ]
+  },
+  "IDirectPlay8Server": {
+   "file": "dplay8.h",
+   "method_count": 31,
+   "methods": [
+    "Initialize",
+    "EnumServiceProviders",
+    "CancelAsyncOperation",
+    "GetSendQueueInfo",
+    "GetApplicationDesc",
+    "SetServerInfo",
+    "GetClientInfo",
+    "GetClientAddress",
+    "GetLocalHostAddresses",
+    "SetApplicationDesc",
+    "Host",
+    "SendTo",
+    "CreateGroup",
+    "DestroyGroup",
+    "AddPlayerToGroup",
+    "RemovePlayerFromGroup",
+    "SetGroupInfo",
+    "GetGroupInfo",
+    "EnumPlayersAndGroups",
+    "EnumGroupMembers",
+    "Close",
+    "DestroyClient",
+    "ReturnBuffer",
+    "GetPlayerContext",
+    "GetGroupContext",
+    "GetCaps",
+    "SetCaps",
+    "SetSPCaps",
+    "GetSPCaps",
+    "GetConnectionInfo",
+    "RegisterLobby"
+   ]
+  },
+  "IDirectPlay8Peer": {
+   "file": "dplay8.h",
+   "method_count": 34,
+   "methods": [
+    "Initialize",
+    "EnumServiceProviders",
+    "CancelAsyncOperation",
+    "Connect",
+    "SendTo",
+    "GetSendQueueInfo",
+    "Host",
+    "GetApplicationDesc",
+    "SetApplicationDesc",
+    "CreateGroup",
+    "DestroyGroup",
+    "AddPlayerToGroup",
+    "RemovePlayerFromGroup",
+    "SetGroupInfo",
+    "GetGroupInfo",
+    "EnumPlayersAndGroups",
+    "EnumGroupMembers",
+    "SetPeerInfo",
+    "GetPeerInfo",
+    "GetPeerAddress",
+    "GetLocalHostAddresses",
+    "Close",
+    "EnumHosts",
+    "DestroyPeer",
+    "ReturnBuffer",
+    "GetPlayerContext",
+    "GetGroupContext",
+    "GetCaps",
+    "SetCaps",
+    "SetSPCaps",
+    "GetSPCaps",
+    "GetConnectionInfo",
+    "RegisterLobby",
+    "TerminateSession"
+   ]
+  },
+  "IDirectPlay8ThreadPool": {
+   "file": "dplay8.h",
+   "method_count": 5,
+   "methods": [
+    "Initialize",
+    "Close",
+    "GetThreadCount",
+    "SetThreadCount",
+    "DoWork"
+   ]
+  },
+  "IDirectPlay8NATResolver": {
+   "file": "dplay8.h",
+   "method_count": 5,
+   "methods": [
+    "Initialize",
+    "Start",
+    "Close",
+    "EnumDevices",
+    "GetAddresses"
+   ]
+  },
+  "IDirectPlay8Address": {
+   "file": "dpaddr.h",
+   "method_count": 19,
+   "methods": [
+    "BuildFromURLW",
+    "BuildFromURLA",
+    "Duplicate",
+    "SetEqual",
+    "IsEqual",
+    "Clear",
+    "GetURLW",
+    "GetURLA",
+    "GetSP",
+    "GetUserData",
+    "SetSP",
+    "SetUserData",
+    "GetNumComponents",
+    "GetComponentByName",
+    "GetComponentByIndex",
+    "AddComponent",
+    "GetDevice",
+    "SetDevice",
+    "BuildFromDirectPlay4Address"
+   ]
+  },
+  "IDirectPlay8AddressIP": {
+   "file": "dpaddr.h",
+   "method_count": 6,
+   "methods": [
+    "BuildFromSockAddr",
+    "BuildAddress",
+    "BuildLocalAddress",
+    "GetSockAddress",
+    "GetLocalAddress",
+    "GetAddress"
+   ]
+  }
+ },
+ "guids": [
+  {
+   "name": "CLSID_DirectPlay8Peer",
+   "guid": "286f484d-375e-4458-a272-b138e2f80a6a",
+   "source": "dplay8.h"
+  },
+  {
+   "name": "CLSID_DirectPlay8Client",
+   "guid": "743f1dc6-5aba-429f-8bdf-c54d03253dc2",
+   "source": "dplay8.h"
+  },
+  {
+   "name": "CLSID_DirectPlay8Server",
+   "guid": "da825e1b-6830-43d7-835d-0b5ad82956a2",
+   "source": "dplay8.h"
+  },
+  {
+   "name": "CLSID_DirectPlay8ThreadPool",
+   "guid": "fc47060e-6153-4b34-b975-8e4121eb7f3c",
+   "source": "dplay8.h"
+  },
+  {
+   "name": "CLSID_DirectPlay8NATResolver",
+   "guid": "e4c1d9a2-cbf7-48bd-9a69-34a55e0d8941",
+   "source": "dplay8.h"
+  },
+  {
+   "name": "IID_IDirectPlay8Peer",
+   "guid": "5102dacf-241b-11d3-aea7-006097b01411",
+   "source": "dplay8.h"
+  },
+  {
+   "name": "IID_IDirectPlay8Client",
+   "guid": "5102dacd-241b-11d3-aea7-006097b01411",
+   "source": "dplay8.h"
+  },
+  {
+   "name": "IID_IDirectPlay8Server",
+   "guid": "5102dace-241b-11d3-aea7-006097b01411",
+   "source": "dplay8.h"
+  },
+  {
+   "name": "IID_IDirectPlay8ThreadPool",
+   "guid": "0d22ee73-4a46-4a0d-89b2-045b4d666425",
+   "source": "dplay8.h"
+  },
+  {
+   "name": "IID_IDirectPlay8NATResolver",
+   "guid": "a9e213f2-9a60-486f-bf3b-53408b6d1cbb",
+   "source": "dplay8.h"
+  },
+  {
+   "name": "CLSID_DP8SP_IPX",
+   "guid": "53934290-628d-11d2-ae0f-006097b01411",
+   "source": "dplay8.h"
+  },
+  {
+   "name": "CLSID_DP8SP_TCPIP",
+   "guid": "ebfe7ba0-628d-11d2-ae0f-006097b01411",
+   "source": "dplay8.h"
+  },
+  {
+   "name": "CLSID_DP8SP_SERIAL",
+   "guid": "743b5d60-628d-11d2-ae0f-006097b01411",
+   "source": "dplay8.h"
+  },
+  {
+   "name": "CLSID_DP8SP_MODEM",
+   "guid": "6d4a3650-628d-11d2-ae0f-006097b01411",
+   "source": "dplay8.h"
+  },
+  {
+   "name": "CLSID_DP8SP_BLUETOOTH",
+   "guid": "995513af-3027-4b9a-956e-c772b3f78006",
+   "source": "dplay8.h"
+  },
+  {
+   "name": "CLSID_DirectPlay8Address",
+   "guid": "934a9523-a3ca-4bc5-ada0-d6d95d979421",
+   "source": "dpaddr.h"
+  },
+  {
+   "name": "IID_IDirectPlay8Address",
+   "guid": "83783300-4063-4c8a-9db3-82830a7feb31",
+   "source": "dpaddr.h"
+  },
+  {
+   "name": "IID_IDirectPlay8AddressIP",
+   "guid": "e5a0e990-2bad-430b-87da-a142cf75de58",
+   "source": "dpaddr.h"
+  }
+ ],
+ "notes": "Documented public-header inventory only (ReactOS SDK headers, DOCUMENTED class). No DP8 runtime binaries were available: DLL identities, exports, activation, protocol and behavior remain UNKNOWN (EV-012). Method lists parsed from C++ DECLARE_INTERFACE sections; verify counts against header text in Phase 7."
+}

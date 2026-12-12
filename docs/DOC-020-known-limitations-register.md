@@ -1,0 +1,105 @@
+# DOC-020 Known Limitations Register — DPlayX Rust
+
+Document ID: DPLAYX-SDLC-001 / DOC-020
+Version: 0.1 (created in Phase 17 pass, EV-037 — 2026-12-12)
+Published per DEC-006 / blueprint §18.1 criterion 16. Each entry:
+limitation, impact, evidence, status. “Accepted” = documented Beta
+behavior; “Pending” = needs the stated evidence/environment.
+
+## Functional limitations
+
+1. DirectPlay 8 not implemented (DEC-007). Status: Unsupported,
+   deliberately out of Stable declared scope. Inventory retained in
+   evidence/interfaces/dp8-inventory.*.
+2. DPX1 UDP wire format is a Beta COMPATIBILITY-DECISION, not
+   Microsoft-oracle wire compatible (evidence/interfaces/udp-protocol.md).
+   Our endpoints interoperate with each other only.
+3. Single shared inbound queue (no per-endpoint routing). Accepted;
+   per-endpoint routing is a later refinement.
+4. Oversized messages: payloads over the DPX1 datagram cap
+   (65,490 bytes data = 65,507 datagram − 17 header) cannot traverse
+   the wire. With a transport socket active, Send/SendEx now return
+   DPERR_SENDTOOBIG (EV-046, fixed) instead of silently dropping;
+   loopback-only sends (no socket) still deliver locally at any size.
+   Fragmentation not implemented (DPX1 v2). Note DPCAPS
+   dwMaxBufferSize remains the oracle-measured 0xffffffff (EV-016) —
+   apps must not size sends from caps alone on DPX1.
+5. Client targeted sends to non-host players relay through the host
+   (EV-035); direct client-to-client addressing does not exist.
+6. Lobby vtable exposes slots 0–18 (measured range); slots >=19 have
+   UNKNOWN arity in the oracle catalogue and are not exposed.
+   DirectPlayLobbyCreateA/W return the singleton lobby object
+   (EV-035); oracle differential for these exports is pending.
+   Unimplemented lobby slots return E_NOTIMPL (EV-051). Lobby
+   slot 14: the retail game probes it expecting
+   DPERR_BUFFERTOOSMALL + size-out write (then allocs and
+   re-calls); our stub's clean failure takes the game's error
+   path, but full probe semantics await differential capture
+   (phase21-zips.txt).   QI note: our whitelist serves Unicode IIDs
+   incl. IID_IDirectPlay4(W); third-party contract tests assert
+   the oracle rejects them (shc-p2p-hd R-07) — unresolved
+   conflict, differential needed. Standing rule (owner,
+   2026-12-12): universal DirectPlay through v4 only — no
+   game-specific behavior; third-party game field reports are
+   reference evidence only (phase21-zips.txt).
+7. Create* / StartSession Open-state guards (EV-036) follow our own
+   session model (EV-033 rationale). Oracle behavior for pre-Open
+   calls is UNKNOWN (no differential evidence); guards may differ
+   from oracle in edge cases.
+8. SendChatMessage validates DPCHAT.dwSize covers the message
+   pointer field before reading it (EV-044, fixed 2026-12-12;
+   previously unchecked — EV-037 review item, resolved).
+9. alloc_id exhaustion (~2^32 live entities) returns the 0 sentinel
+   as a fallible result — no panic path (EV-045, fixed 2026-12-12;
+   callers map to DPERR_CANTCREATEPLAYER/GROUP or suppressed
+   JOIN_ACK). Unreachable in practice (memory exhausted first).
+9a. Platform floor is Windows 10: Rust std imports
+   bcryptprimitives.dll (ProcessPrng) and
+   api-ms-win-core-synch-l1-2-0.dll (WaitOnAddress) — LoadLibrary
+   fails on Windows 7/8 (EV-048). No win7 thunking in Beta scope.
+9b. Legacy DirectPlayEnumerateA/W return only the TCP/IP provider
+   (archive-observed single-SP behavior), while EnumConnections
+   (slot 35) lists Serial/Modem/TCPIP; SP version fields are 0.
+   Divergence documented, behavior retained (EV-048 review).
+
+## Security limitations
+
+10. UDP source addresses are trusted after JOIN registration
+    (resolve_sender). There is no per-session token/HMAC: a LAN
+    attacker who can spoof a joined peer's IP:port can impersonate
+    it for MSG/NAME_UPDATE/LEAVE. This matches oracle-era DP UDP
+    trust model; a token design is scoped as DPX1 v2 work (F1).
+11. No rate limiting on JOIN/DISCOVER beyond dwMaxPlayers cap;
+    DISCOVER requires wildcard-or-exact application GUID match
+    (EV-033) to receive ANNOUNCE. Session passwords ARE enforced on
+    JOIN (EV-041, fixed) — but the password travels in plaintext
+    DPX1 framing and provides no protection against the spoofing
+    in item 10; do not treat it as a cryptographic control.
+
+## Verification limitations (evidence gaps, not code defects)
+
+12. Oracle runtime differential inconclusive: the Microsoft binary
+    cannot initialize under Wine (no registered service providers)
+    and CI runner images lack System32\\dplayx.dll. Static parity
+    (identity/exports/ordinals) is verified; runtime behavior
+    comparisons beyond the archive-probed values remain pending a
+    suitable legacy Windows environment (F16).
+13. No commercial application has been exercised against this DLL
+    yet (harness-only testing). Application compatibility Unknown.
+14. No Windows performance baselines (PERF-001/002 blocked).
+15. Clean-machine install test pending (OPS-002). Registration-level
+    install/unregister is Wine-verified (EV-037); full clean-machine
+    deployment (copy DLL, register, run game) is not yet executed.
+16. Builds are not byte-reproducible across build directories/times
+    (PE timestamp + PDB GUID per link; SOURCE_DATE_EPOCH does not
+    fully stabilize lld output). Clean-copy builds from tracked
+    files succeed and pass ordinal checks (EV-037); canonical
+    artifact hashes are recorded per build instead.
+
+## Explicitly not limitations (verified behavior retained)
+
+- Main-object Release returning 1 is the documented MO-02 archive
+  quirk (oracle-matched), not a refcount bug.
+- catch_ffi cannot contain panics originating inside the caller's
+  own extern "system" callback frames (nounwind by ABI definition);
+  panics in our frames return DPERR_EXCEPTION (EV-034).

@@ -1,0 +1,171 @@
+Phase 14 bug hunt + fixes — 2026-12-12
+Scope: com-runtime session/lobby/transport FFI paths, win32-abi, vtable slots, dll exports.
+Method: manual audit of untrusted-input (remote UDP + caller FFI) paths; prior uncommitted
+EV-033 work in tree was re-verified line by line, then sibling paths were hunted.
+Note: 3 audit subagents were dispatched; 2 failed with HTTP 429 (provider) before
+reporting, so the audit was completed directly (all findings below traced in code and
+covered by regression tests). No third-subagent result was available at write time.
+
+Findings EV-033 (already in working tree, verified here; see BUG_HUNT.md):
+1. DestroyGroup orphaned children -> reparented to destroyed group's parent.
+2. Local Send in Idle/Closed queued into next session -> Hosting/Joined guard.
+3. AddGroupToGroup accepted self-parenting/cycles -> rejected.
+4. Remote names with interior NUL stored verbatim -> truncated at first NUL.
+5. Wire u16 lengths wrapped at 65536 (JOIN/JOIN_ACK/NAME_UPDATE/roster) -> capped.
+6. Host trusted claimed from/id in MSG/NAME_UPDATE; host answered any DISCOVER;
+   client accepted JOIN_ACK/MSG from any sender -> sender-address resolution,
+   GUID-filtered ANNOUNCE, source==host checks.
+
+Findings EV-034 (fixed in this pass; regression tests added):
+1. Forged LEAVE from an unjoined sender fell back to the claimed packet id and
+   evicted arbitrary players incl. host id 1 (transport.rs host_loop) -> LEAVE
+   resolves strictly by JOIN-registered sender address; claimed id ignored.
+2. Malformed ANNOUNCE blobs (shorter than 80-byte desc, or name without NUL)
+   were passed to the EnumSessions callback as DPSESSIONDESC2 + C-string ->
+   heap overread in caller. discover() now drops them (valid_announce_blob).
+3. Client poll_inbound accepted MSG from any sender when no host was
+   discovered -> source_allowed() requires source == discovered host.
+4. Oversized MSG (>1 datagram) was sent anyway; peer decoded an
+   OS-truncated datagram as a whole message (MSG has no length field) ->
+   route_outbound drops oversized via msg_packet().
+5. rename_player/remove_player had no session-state guard: a late
+   NAME_UPDATE/LEAVE after Close+reopen could rename/evict a player of
+   the next session (red test first: left="Renamed" right="Stale") ->
+   Hosting/Joined guards, same pattern as EV-030.
+6. catch_ffi covered only the 8 DLL exports; all 62 vtable entry points
+   (DP4A 53 slots, factory 5, lobby 4 real) were unwrapped, contradicting
+   REQ-ABI-005 / win32-abi doc claim. A panic in our frames would unwind
+   across the ABI boundary into the caller. -> every slot is now a
+   catch_ffi wrapper over its *_impl body (session.rs crit. helpers
+   create_group_impl/send_impl kept intact via *_entry_impl renames);
+   DirectPlayLobbyCreateA/W wrapped too. Trivial constant-return stubs
+   (vtable4a generated stubs, DllCanUnloadNow) cannot panic and stay
+   unwrapped. A panic inside the caller's own extern callback is
+   nounwind by ABI definition and cannot be contained by any wrapper.
+7. (gate) EV-033 code introduced 6 clippy warnings; fixed to restore the
+   repo's 0-warning gate (checked_add `?`, collapsible ifs).
+
+Checked and OK (no change, re-verified):
+- copy_in 16 MiB cap; read_cstr 4096 bound; probe_or_copy/write_dpname contracts
+- lobby EnumAddress checked walk (off+20/data_size checked_add); lobby Release count
+- main-object Release always-1 is the documented MO-02 archive quirk, not a bug
+- transport codec bounds (incl. truncated roster rejection); registry HKCU path
+- send_impl/create_group helper call pairing after wrapper rename
+- get_caps null-caps probe quirk (archive-observed)
+
+Known remaining limitations (documented, not fixed here):
+- Single shared inbound queue (per-endpoint routing is a later refinement).
+- Client targeted Send to a non-host player id is dropped: the client peers
+  map holds only the host, so route_outbound has no address for other
+  clients (broadcast and to-host work; host relays client->host traffic).
+- No Open-state guards on CreatePlayer/CreateGroup etc. (only Send and the
+  remote paths are guarded). Oracle contract UNKNOWN without differential
+  evidence; deliberately unchanged.
+- Host listener thread generation race on rapid Close->Create: HOST_RUNNING
+  is a single bool; an old worker in its 200 ms recv window can coexist
+  briefly with a new one. Both share socket+state, so packets are handled
+  once; bind retry (EV-030) covers port release.
+- alloc_id u32 overflow needs ~2^32 live entries (memory exhausted first).
+- SendChatMessage reads the DPCHAT message pointer at offset 8 per dplay.h
+  layout without validating dwSize; caller-contract read, accepted.
+
+Verification (executed 2026-12-12, this machine):
+- cargo test --workspace: exit 0; 38 test binaries ok; com-runtime lib 16 passed
+  (incl. 4 new transport tests + vtable_slot_wrapper_invokes_callback +
+  EV-034 assertions in inbound_guard_and_receive_filters; the rename/remove
+  guard test failed before the fix, passes after)
+- cargo clippy --workspace --all-targets: 0 warnings
+- cargo fmt --all --check: clean
+- cargo xwin build -p dplayx --release (i686-pc-windows-msvc): exit 0;
+  fix-export-ordinals applied + --check EXPORTS_OK (oracle order 1-11);
+  PE32 Intel 80386 DLL; sha256 28a9c4daa0d79e56aa1e119fbe733e2d89781bf948529bd677cad57bb7bdefd1
+- Wine 9 smoke (winetest.exe vs patched release DLL, WINEDLLOVERRIDES=dplayx=n,
+  clean env + xvfb-run, prefix ~/wp-test): 65 PASS, FAILS=0, exit 0 (verbatim below)
+- Two-process nettest (host+client, same Wine recipe): client discovered
+  "BetaRoom", joined id=2, ping client->host and pong host->client delivered,
+  both processes exit 0, ok=true (verbatim below)
+Classification: OBSERVED (host unit tests + Wine runtime, non-referee);
+real-Windows CI rerun pending on push (EV-028 workflow).
+--- wine smoke (verbatim, winetest-out.txt) ---
+CHECK LoadLibrary PASS
+CHECK DirectPlayCreate hr=0x00000000 PASS
+CHECK QI(IID_IDirectPlay4) hr=0x0 identity PASS
+CHECK QI(IID_IDirectPlay4A) hr=0x0 PASS
+CHECK QI(bogus) hr=0x80004002 null PASS
+CHECK slot18 probe hr=0x8877001e size=105 PASS
+CHECK slot18 fetch hr=0x0 size=105 PASS
+CHECK chunks total=105 sp=0x7d916c0 modem=0xf6dcc200 mlen=25 PASS
+CHECK modem payload double-NUL PASS
+CHECK slot19 caps hr=0x0 size=40 maxbuf=0xffffffff maxplayers=0x10000 PASS
+CHECK slot19 badsize hr=0x80070057 PASS
+CHECK slot14 probe hr=0x8877001e size=40 PASS
+CHECK AddRef=4 Release=1 PASS
+CHECK GetClassObject(bogus) hr=0x80040111 PASS
+CHECK GetClassObject(CLSID_DP) hr=0x0 PASS
+CHECK Factory.CreateInstance(IID4) hr=0x0 identity PASS
+CHECK slot24 Open(CREATE) hr=0x0 PASS
+CHECK slot6 CreatePlayer hr=0x0 id=1 PASS
+CHECK slot6 CreatePlayer2 hr=0x0 id=2 PASS
+CHECK slot21 probe hr=0x8877001e size=23 PASS
+CHECK slot21 fetch hr=0x0 size=23 PASS
+CHECK slot12 EnumPlayers hr=0x0 count=2 last=2 PASS
+CHECK slot9 Destroy hr=0x0 again=0x88770096 PASS
+CHECK slot35 EnumConnections hr=0x0 count=3 first=0xf1d6860 size=80 PASS
+CHECK slot22 GetSessionDesc probe=0x8877001e fetch=0x0 size=92 PASS
+CHECK Factory.CreateInstance(Lobby3) hr=0x0 PASS
+CHECK Lobby QI(Lobby3) hr=0x0 identity PASS
+CHECK Lobby slot5 EnumAddress hr=0x0 chunks=3 PASS
+CHECK slot4 Close hr=0x0 players_after=0 PASS
+CHECK s2 Open(CREATE) hr=0x0 PASS
+CHECK s2 players id=1,2 PASS
+CHECK slot29/20 PlayerData set=0x0 probe=0x8877001e fetch=0x0 bytes=[1, 2, 3] PASS
+CHECK slot20 bad id hr=0x88770096 PASS
+CHECK slot30 SetPlayerName hr=0x0 fetch=0x0 name_ok=true PASS
+CHECK slot26 Send hr=0x0 slot17 count hr=0x0 n=1 PASS
+CHECK slot25 Receive probe=0x8877001e fetch=0x0 from=1 data_ok=true PASS
+CHECK slot25 empty hr=0x887700be PASS
+CHECK slot49 SendEx hr=0x0 recv=0x0 data_ok=true PASS
+CHECK slot5 CreateGroup hr=0x0 gid=3 PASS
+CHECK slot3 AddToGroup hr=0x0 slot10 enum hr=0x0 count=1 PASS
+CHECK slot11 EnumGroups hr=0x0 count=1 PASS
+CHECK slot27/15 GroupData set=0x0 get=0x0 ok=true PASS
+CHECK slot16 GetGroupName probe=0x8877001e fetch=0x0 size=22 PASS
+CHECK slot13 EnumSessions hr=0x0 count=1 first_size=80 PASS
+CHECK slot8 DestroyGroup hr=0x0 again=0x8877009b groups_after=0 PASS
+CHECK s2 Close hr=0x0 PASS
+CHECK s3 Open+players hr=0x0 ids=1,2 PASS
+CHECK slot46 GetPlayerFlags hr=0x0 flags=0x10 PASS
+CHECK slot45 Account probe=0x8877001e fetch=0x0 size=6 data_ok=true PASS
+CHECK s3 groups ga=3 gb=4 PASS
+CHECK slot32 AddGroupToGroup hr=0x0 slot44 parent hr=0x0 par=3 PASS
+CHECK slot36 EnumGroupsInGroup hr=0x0 count=1 PASS
+CHECK slot34 DeleteGroupFromGroup hr=0x0 par_after=0 PASS
+CHECK slot47/48 owner hr=0x0 before=1 set=0x0 after=2 PASS
+CHECK slot43 GetGroupFlags hr=0x0 flags=0 PASS
+CHECK slot37 GetConnSettings probe=0x8877001e fetch=0x0 size=80 PASS
+CHECK slot41 SetConnSettings hr=0x0 get=0x0 size=128 PASS
+CHECK slot38 InitializeConnection hr=0x0 PASS
+CHECK slot42 StartSession hr=0x0 bad=0x8877009b PASS
+CHECK slot40 SendChatMessage hr=0x0 recv=0x0 data_ok=true PASS
+CHECK slot50 GetMessageQueue hr=0x0 max=65535 num=1 mid=2 PASS
+CHECK slot51 CancelMessage hr=0x0 again=0x88770172 PASS
+CHECK slot52 CancelPriority hr=0x0 num_after=0 PASS
+CHECK s3 Close hr=0x0 slot39 SecureOpen hr=0x0 PASS
+CHECK s3 final Close hr=0x0 PASS
+FAILS=0
+--- nettest host (verbatim) ---
+HOST_OPEN hr=0x0
+HOST_PLAYER hr=0x0 id=1
+HOST_READY
+GOT from=2 to=1 data=ping-from-client
+HOST_SENT hr=0x0
+HOST_DONE ok=true
+--- nettest client (verbatim) ---
+CLIENT_ENUM try=1 hr=0x0 count=2
+CLIENT_DISCOVERED found=true name=BetaRoom
+CLIENT_JOIN hr=0x0
+CLIENT_PLAYER hr=0x0 id=2
+CLIENT_SENT hr=0x0
+GOT from=2 to=1 data=ping-from-client
+GOT from=1 to=2 data=pong-from-host
+CLIENT_DONE ok=true

@@ -1,0 +1,95 @@
+Phase 21 — analysis of 5 uploaded zips (2026-12-12, commit 89af028)
+Zips are third-party SHC (Stronghold Crusader HD) multiplayer projects,
+not our code. Contents understood per zip (no code copied; clean-room
+boundary kept — findings below are behavioral facts with provenance):
+
+- shc-dplayx-master.zip (99,451 B, sha256 8da60fb0…): C++ dplayx
+  replacement + C++ sidecar. Docs-heavy: measured DP4A vtable spec,
+  COM spec, game-integration findings. Their lobby.cpp records game
+  callsites measured against reference SysWOW64 dplayx.dll
+  (sha FB780F60…, same oracle binary as our EV-001 lineage):
+  lobby slot5 EnumAddress (game passes dwAddressSize VALUE 40;
+  oracle rejects 0x80070057 for that call), lobby slot14 (5 args:
+  blob ptr, context, 0, &size-out; game expects
+  DPERR_BUFFERTOOSMALL + size write, then GlobalAlloc(0x42,size)
+  and re-calls; other failures take clean error epilogue).
+- shc-p2p-main.zip (87,083 B, sha256 92769bca…): earlier Rust+C
+  iteration. game-imports.txt = PE dump of GOG Stronghold
+  Crusader.exe: from DPLAYX.dll the game imports ONLY Ordinal 1
+  (DirectPlayCreate). Copied to evidence/interfaces/shc-game-imports.txt.
+- shc-p2p-hd-master.zip (10,164,389 B, sha256 9213dfb1…) and its
+  byte-identical duplicate shc-p2p-hd-master(1).zip (same sha):
+  C++ DLL (156,160 B, own build) + Rust/QUIC sidecar launcher
+  (shc-p2p.exe). RELEASE.md v1.0.4..v1.1.6 field reports from the
+  retail GOG Extreme HD game on Win11, incl.:
+  * v1.0.7 caps-probe crash (0x004875ed in game): GetCaps must
+    ALWAYS write dwSize=40 through the size pointer; narrower
+    oracle probe (EV-016/winetest slot14) confirmed our existing
+    behavior was already oracle-faithful (size written) — their
+    dll had the heuristic bug, ours did not. Lesson recorded.
+  * BUG-4: StartSession must not drop DPCAPS_ISHOST for a host.
+  * R-07: their QI serves 2A/3A (vtable prefixes), rejects
+    Unicode IIDs incl. IID4(W). CONFLICTS with our whitelist
+    (includes IID4(W) per EV-007 catalogue); unresolved pending
+    oracle differential — noted in DOC-020, behavior unchanged.
+  * Cap alignment note: their send/bridge cap 59,988 B (ours
+    65,490 B datagram payload) — same order, SHC traffic small.
+- shc-p2p-ng-master.zip (9,948,775 B, sha256 e21fb5e4…): next-gen
+  of the HD line (smaller contract harness 11 KB vs 20 KB), same
+  architecture (C++ DLL + Rust QUIC sidecar).
+
+"Working with real game": the HD line's RELEASE v1.0.7 states
+"Verified: 31/31 contract checks, deployed to the GOG game
+folder" after fixing a crash *in Stronghold Crusader.exe* —
+i.e., their DLL ran inside the retail game far enough to hit
+and fix a caps-probe crash. Classification for our register:
+DOCUMENTED (third-party field reports, no logs/artifacts from
+the game run included in the zips; contract/E2E claims are
+their harness results — Bridge 37/37, E2E OK — not replicated
+here). Our DLL has NOT been run in the retail game by us.
+
+ADOPTED into this project (behavioral fixes, red-first):
+EV-049 DPCAPS_ISHOST (0x00000002) now set by fill_caps while
+  Hosting (GetCaps + GetPlayerCaps), clear otherwise. Previously
+  dwFlags always 0. Test get_caps_sets_ishost_only_when_hosting
+  (pre-fix flags=0 while hosting).
+EV-050 GetCaps NULL-probe contract re-verified and preserved:
+  writes 40 through 2nd-arg size pointer + DPERR_BUFFERTOOSMALL
+  (null-safe via write_u32). An initial misreading (treating the
+  write as a wild-write bug) was caught by winetest slot14
+  (size=0 FAIL) and reverted before commit — recorded here so
+  the false lead is not re-litigated. Test
+  get_caps_null_caps_reports_buffertoosmall + smoke slot14 PASS.
+EV-051 Lobby stub slots now return E_NOTIMPL (0x80004001)
+  instead of DPERR_UNSUPPORTED, matching oracle reference-vtable
+  behavior. Test stub_slots_return_e_notimpl.
+
+NOT adopted (documented watch items): lobby slot14
+BUFFERTOOSMALL+size-probe semantics (game survives clean-error
+path with stub failure, per both implementations' notes; full
+probe semantics need differential capture); QI Unicode-IID
+conflict (above); pre-Open CreatePlayer tolerance (their BUG-3
+conditional — our EV-036 guard retained, watch item).
+
+Game-imports evidence: evidence/interfaces/shc-game-imports.txt
+(third-party PE dump; SHC imports DPLAYX Ordinal 1 only).
+
+Verification: fmt clean; workspace tests exit 0 (com-runtime 32,
+dplayx 5); clippy 0; com-runtime 10/10 repeats identical. xwin
+PE32 DLL ordinals EXPORTS_OK, patched sha256
+c11fb523bc5a342646dcbee516bd23f9161c0e38eb6ea2fa0ce952668882ba2b.
+Wine sequential: smoke 65 PASS FAILS=0 (slot14 size=40 PASS,
+slot19 PASS); nettest host/client ok=true. (One smoke run
+executed concurrently with nettest host failed 39 checks from
+port/state interference between processes — rerun alone green;
+not a product defect.) Real-Windows CI on push.
+Classification: fixes OBSERVED (host + Wine; CI rerun on push).
+zip field reports DOCUMENTED (third-party, unverified by us).
+
+Owner direction (2026-12-12): the DLL must remain universal
+DirectPlay through v4 — no game-specific behavior, ever. The SHC
+zip intel above is reference-only field reporting; the uploaded
+zip archives themselves were deleted from the repo after this
+analysis (findings retained here and in EV-049..051). Nothing in
+EV-049..051 is game-specific: ISHOST/GetCaps-probe/E_NOTIMPL are
+generic oracle DP4/COM contracts corroborated by the field data.

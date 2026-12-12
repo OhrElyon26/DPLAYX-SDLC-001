@@ -1,0 +1,2 @@
+fb780f6029f0bd474a4a2d49f9d9d9f2653ed884c5a9b7aa2a564919447941c8  shc-dplayx/reference/dplayx.dll
+532838dfc531b959bcebdfad779e0337a4390a5df3322b49566a76ebd82eceeb  shc-dplayx/reference/dplaysvr.exe

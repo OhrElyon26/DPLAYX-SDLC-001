@@ -1,0 +1,93 @@
+Phase 13 bug hunt + fixes — 2026-12-12
+Scope: win32-abi helpers, com-runtime session/lobby/transport FFI paths, dll exports (reviewed), ordinal tool (not changed).
+Method: manual code audit of untrusted-input paths + cargo test/clippy + Wine regression.
+
+Findings (all FIXED in this commit):
+1. copy_in trusted caller size unbounded (up to 4 GiB alloc + over-read). FIX: MAX_COPY_SIZE 16 MiB cap -> None/E_INVALIDARG. Regression test copy_in_caps_oversized_claims.
+2. Lobby Release always returned 1 regardless of count (COM contract violation). FIX: return new count clamped at floor 1. Regression test release_returns_new_count_clamped_at_floor.
+3. Lobby EnumAddress loop condition `off + 20` could wrap on 32-bit with near-4GiB claimed size. FIX: checked_add + is_some_and.
+4. Transport start_host bind could fail transiently right after Close (async thread still releasing UDP 47747) -> silent local-only. FIX: retry bind 10x100ms.
+5. Duplicate JOIN from same address allocated a fresh player ID every retry (leak). FIX: dedup by source address in peers map, reuse ID.
+6. Remote enqueue/add_remote_player accepted packets after Close/reset (late host-thread packets could seed next session). FIX: state guards (Hosting/Joined only), JOIN_ACK suppressed when id==0. Regression test inbound_guard_drops_when_not_in_session.
+
+Checked and OK (no change): read_cstr bounded 4096; probe_or_copy/write_dpname size contracts; append_chunk checked arithmetic; registry HKCU handle/flags; transport codec bounds (unit-tested); catch_ffi panic containment.
+
+Known remaining limitations (documented, not hunt defects):
+- Single shared inbound queue (per-endpoint routing is Phase 11+ refinement, partially addressed by transport).
+- UDP MSG payloads >~65KB cannot be routed (packet cap); local delivery still works.
+- DestroyGroup does not cascade member cleanup.
+
+Verification:
+- cargo test --workspace: exit 0 (38 binaries ok; 3 new regression tests pass)
+- cargo clippy --workspace --all-targets: exit 0, 0 warnings (after is_some_and fix)
+- cargo fmt --all applied
+- xwin debug build exit 0; Rust ordinal tool patched DLL sha256 caf011cac3a5ad2c4e85a40dc48d4c8d2d38b264a98795271d09ee121e8595e2
+- Wine smoke vs patched DLL: 65 PASS FAILS=0 (below)
+Classification: OBSERVED (host unit tests + Wine runtime), pending CI real-Windows rerun on push.
+--- wine smoke (verbatim) ---
+CHECK LoadLibrary PASS
+CHECK DirectPlayCreate hr=0x00000000 PASS
+CHECK QI(IID_IDirectPlay4) hr=0x0 identity PASS
+CHECK QI(IID_IDirectPlay4A) hr=0x0 PASS
+CHECK QI(bogus) hr=0x80004002 null PASS
+CHECK slot18 probe hr=0x8877001e size=105 PASS
+CHECK slot18 fetch hr=0x0 size=105 PASS
+CHECK chunks total=105 sp=0x7d916c0 modem=0xf6dcc200 mlen=25 PASS
+CHECK modem payload double-NUL PASS
+CHECK slot19 caps hr=0x0 size=40 maxbuf=0xffffffff maxplayers=0x10000 PASS
+CHECK slot19 badsize hr=0x80070057 PASS
+CHECK slot14 probe hr=0x8877001e size=40 PASS
+CHECK AddRef=4 Release=1 PASS
+CHECK GetClassObject(bogus) hr=0x80040111 PASS
+CHECK GetClassObject(CLSID_DP) hr=0x0 PASS
+CHECK Factory.CreateInstance(IID4) hr=0x0 identity PASS
+CHECK slot24 Open(CREATE) hr=0x0 PASS
+CHECK slot6 CreatePlayer hr=0x0 id=1 PASS
+CHECK slot6 CreatePlayer2 hr=0x0 id=2 PASS
+CHECK slot21 probe hr=0x8877001e size=23 PASS
+CHECK slot21 fetch hr=0x0 size=23 PASS
+CHECK slot12 EnumPlayers hr=0x0 count=2 last=2 PASS
+CHECK slot9 Destroy hr=0x0 again=0x88770096 PASS
+CHECK slot35 EnumConnections hr=0x0 count=3 first=0xf1d6860 size=80 PASS
+CHECK slot22 GetSessionDesc probe=0x8877001e fetch=0x0 size=92 PASS
+CHECK Factory.CreateInstance(Lobby3) hr=0x0 PASS
+CHECK Lobby QI(Lobby3) hr=0x0 identity PASS
+CHECK Lobby slot5 EnumAddress hr=0x0 chunks=3 PASS
+CHECK slot4 Close hr=0x0 players_after=0 PASS
+CHECK s2 Open(CREATE) hr=0x0 PASS
+CHECK s2 players id=1,2 PASS
+CHECK slot29/20 PlayerData set=0x0 probe=0x8877001e fetch=0x0 bytes=[1, 2, 3] PASS
+CHECK slot20 bad id hr=0x88770096 PASS
+CHECK slot30 SetPlayerName hr=0x0 fetch=0x0 name_ok=true PASS
+CHECK slot26 Send hr=0x0 slot17 count hr=0x0 n=1 PASS
+CHECK slot25 Receive probe=0x8877001e fetch=0x0 from=1 data_ok=true PASS
+CHECK slot25 empty hr=0x887700be PASS
+CHECK slot49 SendEx hr=0x0 recv=0x0 data_ok=true PASS
+CHECK slot5 CreateGroup hr=0x0 gid=3 PASS
+CHECK slot3 AddToGroup hr=0x0 slot10 enum hr=0x0 count=1 PASS
+CHECK slot11 EnumGroups hr=0x0 count=1 PASS
+CHECK slot27/15 GroupData set=0x0 get=0x0 ok=true PASS
+CHECK slot16 GetGroupName probe=0x8877001e fetch=0x0 size=22 PASS
+CHECK slot13 EnumSessions hr=0x0 count=1 first_size=80 PASS
+CHECK slot8 DestroyGroup hr=0x0 again=0x8877009b groups_after=0 PASS
+CHECK s2 Close hr=0x0 PASS
+CHECK s3 Open+players hr=0x0 ids=1,2 PASS
+CHECK slot46 GetPlayerFlags hr=0x0 flags=0x10 PASS
+CHECK slot45 Account probe=0x8877001e fetch=0x0 size=6 data_ok=true PASS
+CHECK s3 groups ga=3 gb=4 PASS
+CHECK slot32 AddGroupToGroup hr=0x0 slot44 parent hr=0x0 par=3 PASS
+CHECK slot36 EnumGroupsInGroup hr=0x0 count=1 PASS
+CHECK slot34 DeleteGroupFromGroup hr=0x0 par_after=0 PASS
+CHECK slot47/48 owner hr=0x0 before=1 set=0x0 after=2 PASS
+CHECK slot43 GetGroupFlags hr=0x0 flags=0 PASS
+CHECK slot37 GetConnSettings probe=0x8877001e fetch=0x0 size=80 PASS
+CHECK slot41 SetConnSettings hr=0x0 get=0x0 size=128 PASS
+CHECK slot38 InitializeConnection hr=0x0 PASS
+CHECK slot42 StartSession hr=0x0 bad=0x8877009b PASS
+CHECK slot40 SendChatMessage hr=0x0 recv=0x0 data_ok=true PASS
+CHECK slot50 GetMessageQueue hr=0x0 max=65535 num=1 mid=2 PASS
+CHECK slot51 CancelMessage hr=0x0 again=0x88770172 PASS
+CHECK slot52 CancelPriority hr=0x0 num_after=0 PASS
+CHECK s3 Close hr=0x0 slot39 SecureOpen hr=0x0 PASS
+CHECK s3 final Close hr=0x0 PASS
+FAILS=0

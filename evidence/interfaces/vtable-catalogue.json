@@ -1,0 +1,499 @@
+{
+ "source": "IDIRECTPLAY4A_VTABLE_VERIFIED.md (native dplayx.dll layout+ret-arity proofs)",
+ "count": 53,
+ "arity_mismatches": [
+  {
+   "slot": 26,
+   "method": "Send",
+   "nargs_listed": 4,
+   "ret": "0x18",
+   "nargs_implied_by_ret": 5
+  },
+  {
+   "slot": 36,
+   "method": "EnumGroupsInGroup",
+   "nargs_listed": 6,
+   "ret": "0x18",
+   "nargs_implied_by_ret": 5
+  }
+ ],
+ "slots": [
+  {
+   "slot": 0,
+   "offset": "0x00",
+   "method": "QueryInterface",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e08a440",
+   "nargs_implied_by_ret": 2
+  },
+  {
+   "slot": 1,
+   "offset": "0x04",
+   "method": "AddRef",
+   "nargs_listed": 0,
+   "ret": "0x04",
+   "function_va": "0x5e08a600",
+   "nargs_implied_by_ret": 0
+  },
+  {
+   "slot": 2,
+   "offset": "0x08",
+   "method": "Release",
+   "nargs_listed": 0,
+   "ret": "0x04",
+   "function_va": "0x5e08a9b0",
+   "nargs_implied_by_ret": 0
+  },
+  {
+   "slot": 3,
+   "offset": "0x0C",
+   "method": "AddPlayerToGroup",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e08b210",
+   "nargs_implied_by_ret": 2
+  },
+  {
+   "slot": 4,
+   "offset": "0x10",
+   "method": "Close",
+   "nargs_listed": 0,
+   "ret": "0x04",
+   "function_va": "0x5e08b4f0",
+   "nargs_implied_by_ret": 0
+  },
+  {
+   "slot": 5,
+   "offset": "0x14",
+   "method": "CreateGroup",
+   "nargs_listed": 5,
+   "ret": "0x18",
+   "function_va": "0x5e08c270",
+   "nargs_implied_by_ret": 5
+  },
+  {
+   "slot": 6,
+   "offset": "0x18",
+   "method": "CreatePlayer",
+   "nargs_listed": 6,
+   "ret": "0x1C",
+   "function_va": "0x5e08c200",
+   "nargs_implied_by_ret": 6
+  },
+  {
+   "slot": 7,
+   "offset": "0x1C",
+   "method": "DeletePlayerFromGroup",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e08ca60",
+   "nargs_implied_by_ret": 2
+  },
+  {
+   "slot": 8,
+   "offset": "0x20",
+   "method": "DestroyGroup",
+   "nargs_listed": 1,
+   "ret": "0x08",
+   "function_va": "0x5e08d2c0",
+   "nargs_implied_by_ret": 1
+  },
+  {
+   "slot": 9,
+   "offset": "0x24",
+   "method": "DestroyPlayer",
+   "nargs_listed": 1,
+   "ret": "0x08",
+   "function_va": "0x5e08cee0",
+   "nargs_implied_by_ret": 1
+  },
+  {
+   "slot": 10,
+   "offset": "0x28",
+   "method": "EnumGroupPlayers",
+   "nargs_listed": 5,
+   "ret": "0x18",
+   "function_va": "0x5e091be0",
+   "nargs_implied_by_ret": 5
+  },
+  {
+   "slot": 11,
+   "offset": "0x2C",
+   "method": "EnumGroups",
+   "nargs_listed": 4,
+   "ret": "0x14",
+   "function_va": "0x5e091e40",
+   "nargs_implied_by_ret": 4
+  },
+  {
+   "slot": 12,
+   "offset": "0x30",
+   "method": "EnumPlayers",
+   "nargs_listed": 4,
+   "ret": "0x14",
+   "function_va": "0x5e0920e0",
+   "nargs_implied_by_ret": 4
+  },
+  {
+   "slot": 13,
+   "offset": "0x34",
+   "method": "EnumSessions",
+   "nargs_listed": 5,
+   "ret": "0x18",
+   "function_va": "0x5e0925e0",
+   "nargs_implied_by_ret": 5
+  },
+  {
+   "slot": 14,
+   "offset": "0x38",
+   "method": "GetCaps",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e08d790",
+   "nargs_implied_by_ret": 2
+  },
+  {
+   "slot": 15,
+   "offset": "0x3C",
+   "method": "GetGroupData",
+   "nargs_listed": 4,
+   "ret": "0x14",
+   "function_va": "0x5e08dce0",
+   "nargs_implied_by_ret": 4
+  },
+  {
+   "slot": 16,
+   "offset": "0x40",
+   "method": "GetGroupName",
+   "nargs_listed": 3,
+   "ret": "0x10",
+   "function_va": "0x5e08df80",
+   "nargs_implied_by_ret": 3
+  },
+  {
+   "slot": 17,
+   "offset": "0x44",
+   "method": "GetMessageCount",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e08d7d0",
+   "nargs_implied_by_ret": 2
+  },
+  {
+   "slot": 18,
+   "offset": "0x48",
+   "method": "GetPlayerAddress",
+   "nargs_listed": 3,
+   "ret": "0x10",
+   "function_va": "0x5e08d900",
+   "nargs_implied_by_ret": 3
+  },
+  {
+   "slot": 19,
+   "offset": "0x4C",
+   "method": "GetPlayerCaps",
+   "nargs_listed": 3,
+   "ret": "0x10",
+   "function_va": "0x5e08dab0",
+   "nargs_implied_by_ret": 3
+  },
+  {
+   "slot": 20,
+   "offset": "0x50",
+   "method": "GetPlayerData",
+   "nargs_listed": 4,
+   "ret": "0x14",
+   "function_va": "0x5e08dd30",
+   "nargs_implied_by_ret": 4
+  },
+  {
+   "slot": 21,
+   "offset": "0x54",
+   "method": "GetPlayerName",
+   "nargs_listed": 3,
+   "ret": "0x10",
+   "function_va": "0x5e08dfd0",
+   "nargs_implied_by_ret": 3
+  },
+  {
+   "slot": 22,
+   "offset": "0x58",
+   "method": "GetSessionDesc",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e08e380",
+   "nargs_implied_by_ret": 2
+  },
+  {
+   "slot": 23,
+   "offset": "0x5C",
+   "method": "Initialize",
+   "nargs_listed": 1,
+   "ret": "0x08",
+   "function_va": "0x5e08e3c0",
+   "nargs_implied_by_ret": 1
+  },
+  {
+   "slot": 24,
+   "offset": "0x60",
+   "method": "Open",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e08f210",
+   "nargs_implied_by_ret": 2
+  },
+  {
+   "slot": 25,
+   "offset": "0x64",
+   "method": "Receive",
+   "nargs_listed": 5,
+   "ret": "0x18",
+   "function_va": "0x5e08f6a0",
+   "nargs_implied_by_ret": 5
+  },
+  {
+   "slot": 26,
+   "offset": "0x68",
+   "method": "Send",
+   "nargs_listed": 4,
+   "ret": "0x18",
+   "function_va": "0x5e08f8e0",
+   "nargs_implied_by_ret": 5
+  },
+  {
+   "slot": 27,
+   "offset": "0x6C",
+   "method": "SetGroupData",
+   "nargs_listed": 4,
+   "ret": "0x14",
+   "function_va": "0x5e090610",
+   "nargs_implied_by_ret": 4
+  },
+  {
+   "slot": 28,
+   "offset": "0x70",
+   "method": "SetGroupName",
+   "nargs_listed": 3,
+   "ret": "0x10",
+   "function_va": "0x5e090880",
+   "nargs_implied_by_ret": 3
+  },
+  {
+   "slot": 29,
+   "offset": "0x74",
+   "method": "SetPlayerData",
+   "nargs_listed": 4,
+   "ret": "0x14",
+   "function_va": "0x5e090660",
+   "nargs_implied_by_ret": 4
+  },
+  {
+   "slot": 30,
+   "offset": "0x78",
+   "method": "SetPlayerName",
+   "nargs_listed": 3,
+   "ret": "0x10",
+   "function_va": "0x5e0908d0",
+   "nargs_implied_by_ret": 3
+  },
+  {
+   "slot": 31,
+   "offset": "0x7C",
+   "method": "SetSessionDesc",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e090c40",
+   "nargs_implied_by_ret": 2
+  },
+  {
+   "slot": 32,
+   "offset": "0x80",
+   "method": "AddGroupToGroup",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e08ad30",
+   "nargs_implied_by_ret": 2
+  },
+  {
+   "slot": 33,
+   "offset": "0x84",
+   "method": "CreateGroupInGroup",
+   "nargs_listed": 6,
+   "ret": "0x1C",
+   "function_va": "0x5e08c2e0",
+   "nargs_implied_by_ret": 6
+  },
+  {
+   "slot": 34,
+   "offset": "0x88",
+   "method": "DeleteGroupFromGroup",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e08c620",
+   "nargs_implied_by_ret": 2
+  },
+  {
+   "slot": 35,
+   "offset": "0x8C",
+   "method": "EnumConnections",
+   "nargs_listed": 4,
+   "ret": "0x14",
+   "function_va": "0x5e084460",
+   "nargs_implied_by_ret": 4
+  },
+  {
+   "slot": 36,
+   "offset": "0x90",
+   "method": "EnumGroupsInGroup",
+   "nargs_listed": 6,
+   "ret": "0x18",
+   "function_va": "0x5e091900",
+   "nargs_implied_by_ret": 5
+  },
+  {
+   "slot": 37,
+   "offset": "0x94",
+   "method": "GetGroupConnectionSettings",
+   "nargs_listed": 4,
+   "ret": "0x14",
+   "function_va": "0x5e0a2060",
+   "nargs_implied_by_ret": 4
+  },
+  {
+   "slot": 38,
+   "offset": "0x98",
+   "method": "InitializeConnection",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e0845c0",
+   "nargs_implied_by_ret": 2
+  },
+  {
+   "slot": 39,
+   "offset": "0x9C",
+   "method": "SecureOpen",
+   "nargs_listed": 4,
+   "ret": "0x14",
+   "function_va": "0x5e090d10",
+   "nargs_implied_by_ret": 4
+  },
+  {
+   "slot": 40,
+   "offset": "0xA0",
+   "method": "SendChatMessage",
+   "nargs_listed": 4,
+   "ret": "0x14",
+   "function_va": "0x5e0910f0",
+   "nargs_implied_by_ret": 4
+  },
+  {
+   "slot": 41,
+   "offset": "0xA4",
+   "method": "SetGroupConnectionSettings",
+   "nargs_listed": 3,
+   "ret": "0x10",
+   "function_va": "0x5e0a2480",
+   "nargs_implied_by_ret": 3
+  },
+  {
+   "slot": 42,
+   "offset": "0xA8",
+   "method": "StartSession",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e0a2980",
+   "nargs_implied_by_ret": 2
+  },
+  {
+   "slot": 43,
+   "offset": "0xAC",
+   "method": "GetGroupFlags",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e08e140",
+   "nargs_implied_by_ret": 2
+  },
+  {
+   "slot": 44,
+   "offset": "0xB0",
+   "method": "GetGroupParent",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e0912d0",
+   "nargs_implied_by_ret": 2
+  },
+  {
+   "slot": 45,
+   "offset": "0xB4",
+   "method": "GetPlayerAccount",
+   "nargs_listed": 4,
+   "ret": "0x14",
+   "function_va": "0x5e0910a0",
+   "nargs_implied_by_ret": 4
+  },
+  {
+   "slot": 46,
+   "offset": "0xB8",
+   "method": "GetPlayerFlags",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e08e100",
+   "nargs_implied_by_ret": 2
+  },
+  {
+   "slot": 47,
+   "offset": "0xBC",
+   "method": "GetGroupOwner",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e0a21c0",
+   "nargs_implied_by_ret": 2
+  },
+  {
+   "slot": 48,
+   "offset": "0xC0",
+   "method": "SetGroupOwner",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e0a2700",
+   "nargs_implied_by_ret": 2
+  },
+  {
+   "slot": 49,
+   "offset": "0xC4",
+   "method": "SendEx",
+   "nargs_listed": 9,
+   "ret": "0x28",
+   "function_va": "0x5e08fc30",
+   "nargs_implied_by_ret": 9
+  },
+  {
+   "slot": 50,
+   "offset": "0xC8",
+   "method": "GetMessageQueue",
+   "nargs_listed": 5,
+   "ret": "0x18",
+   "function_va": "0x5e090170",
+   "nargs_implied_by_ret": 5
+  },
+  {
+   "slot": 51,
+   "offset": "0xCC",
+   "method": "CancelMessage",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e08fef0",
+   "nargs_implied_by_ret": 2
+  },
+  {
+   "slot": 52,
+   "offset": "0xD0",
+   "method": "CancelPriority",
+   "nargs_listed": 3,
+   "ret": "0x10",
+   "function_va": "0x5e090060",
+   "nargs_implied_by_ret": 3
+  }
+ ]
+}

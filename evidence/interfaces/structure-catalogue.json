@@ -1,0 +1,576 @@
+{
+ "count": 76,
+ "structures": [
+  {
+   "name": "tagDPCAPS",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPNAME",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPSESSIONDESC",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPSESSIONDESC2",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPLCONNECTION",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPCHAT",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPSECURITYDESC",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPCREDENTIALS",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPMSG_GENERIC",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPMSG_CREATEPLAYERORGROUP",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPMSG_DESTROYPLAYERORGROUP",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPMSG_ADDPLAYERTOGROUP",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPMSG_ADDGROUPTOGROUP",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPMSG_SETPLAYERORGROUPDATA",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPMSG_SETPLAYERORGROUPNAME",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPMSG_SETSESSIONDESC",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPMSG_SECUREMESSAGE",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPMSG_STARTSESSION",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPMSG_CHAT",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPMSG_SETGROUPOWNER",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPCAPS",
+   "size_bytes": 40,
+   "size_source": "EV-016 REA callee 0x5e08d4ec *p==0x28; AIO \u00a77.1"
+  },
+  {
+   "name": "DUMMYUNIONNAME1",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DUMMYUNIONNAME2",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPNAME",
+   "size_bytes": 16,
+   "size_source": "AIO \u00a77.1"
+  },
+  {
+   "name": "DPSESSIONDESC",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPSESSIONDESC2",
+   "size_bytes": 80,
+   "size_source": "AIO \u00a77.1 (0x50)"
+  },
+  {
+   "name": "DPLCONNECTION",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DUMMYUNIONNAME",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPCHAT",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "SGBUFFER",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPSECURITYDESC",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPACCOUNTDESC",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DUMMYUNIONNAME3",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPCREDENTIALS",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPMSG_GENERIC",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPMSG_CREATEPLAYERORGROUP",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPMSG_DESTROYPLAYERORGROUP",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPMSG_ADDPLAYERTOGROUP",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPMSG_ADDGROUPTOGROUP",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPMSG_SETPLAYERORGROUPDATA",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPMSG_SETPLAYERORGROUPNAME",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPMSG_SETSESSIONDESC",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPMSG_SECUREMESSAGE",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPMSG_STARTSESSION",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPMSG_CHAT",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPMSG_SETGROUPOWNER",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPMSG_SENDCOMPLETE",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPLDATA_PLAYERGUID",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPLDATA_PLAYERSCORE",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPLMSG_GENERIC",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPLMSG_SYSTEMMESSAGE",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPLMSG_SETPROPERTY",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPLMSG_SETPROPERTYRESPONSE",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPLMSG_GETPROPERTY",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPLMSG_GETPROPERTYRESPONSE",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPLMSG_NEWSESSIONHOST",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPADDRESS",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPCOMPORTADDRESS",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPLAPPINFO",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPCOMPOUNDADDRESSELEMENT",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "tagDPAPPLICATIONDESC",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPLDATA_PLAYERGUID",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPLDATA_PLAYERSCORE",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPLMSG_GENERIC",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPLMSG_SYSTEMMESSAGE",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPLMSG_SETPROPERTY",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPLMSG_SETPROPERTYRESPONSE",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPLMSG_GETPROPERTY",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPLMSG_GETPROPERTYRESPONSE",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPLMSG_NEWSESSIONHOST",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPADDRESS",
+   "size_bytes": 20,
+   "size_source": "16-byte GUID + 4-byte dwDataSize (EV-003 layout)"
+  },
+  {
+   "name": "DPCOMPORTADDRESS",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPLAPPINFO",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DUMMYUNIONNAME4",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DUMMYUNIONNAME5",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  },
+  {
+   "name": "DPAPPLICATIONDESC",
+   "size_bytes": null,
+   "size_source": "verify Phase 7 (REQ-ABI-004)"
+  }
+ ],
+ "interfaces_referenced": [
+  "IDirectPlay",
+  "IDirectPlay2",
+  "IDirectPlay2A",
+  "IDirectPlay2_AddPlayerToGroup",
+  "IDirectPlay2_AddRef",
+  "IDirectPlay2_Close",
+  "IDirectPlay2_CreateGroup",
+  "IDirectPlay2_CreatePlayer",
+  "IDirectPlay2_DeletePlayerFromGroup",
+  "IDirectPlay2_DestroyGroup",
+  "IDirectPlay2_DestroyPlayer",
+  "IDirectPlay2_EnumGroupPlayers",
+  "IDirectPlay2_EnumGroups",
+  "IDirectPlay2_EnumPlayers",
+  "IDirectPlay2_EnumSessions",
+  "IDirectPlay2_GetCaps",
+  "IDirectPlay2_GetGroupData",
+  "IDirectPlay2_GetGroupName",
+  "IDirectPlay2_GetMessageCount",
+  "IDirectPlay2_GetPlayerAddress",
+  "IDirectPlay2_GetPlayerCaps",
+  "IDirectPlay2_GetPlayerData",
+  "IDirectPlay2_GetPlayerName",
+  "IDirectPlay2_GetSessionDesc",
+  "IDirectPlay2_Initialize",
+  "IDirectPlay2_Open",
+  "IDirectPlay2_QueryInterface",
+  "IDirectPlay2_Receive",
+  "IDirectPlay2_Release",
+  "IDirectPlay2_Send",
+  "IDirectPlay2_SetGroupData",
+  "IDirectPlay2_SetGroupName",
+  "IDirectPlay2_SetPlayerData",
+  "IDirectPlay2_SetPlayerName",
+  "IDirectPlay2_SetSessionDesc",
+  "IDirectPlay3",
+  "IDirectPlay3A",
+  "IDirectPlay3_AddGroupToGroup",
+  "IDirectPlay3_AddPlayerToGroup",
+  "IDirectPlay3_AddRef",
+  "IDirectPlay3_Close",
+  "IDirectPlay3_CreateGroup",
+  "IDirectPlay3_CreateGroupInGroup",
+  "IDirectPlay3_CreatePlayer",
+  "IDirectPlay3_DeleteGroupFromGroup",
+  "IDirectPlay3_DeletePlayerFromGroup",
+  "IDirectPlay3_DestroyGroup",
+  "IDirectPlay3_DestroyPlayer",
+  "IDirectPlay3_EnumConnections",
+  "IDirectPlay3_EnumGroupPlayers",
+  "IDirectPlay3_EnumGroups",
+  "IDirectPlay3_EnumGroupsInGroup",
+  "IDirectPlay3_EnumPlayers",
+  "IDirectPlay3_EnumSessions",
+  "IDirectPlay3_GetCaps",
+  "IDirectPlay3_GetGroupConnectionSettings",
+  "IDirectPlay3_GetGroupData",
+  "IDirectPlay3_GetGroupFlags",
+  "IDirectPlay3_GetGroupName",
+  "IDirectPlay3_GetGroupParent",
+  "IDirectPlay3_GetMessageCount",
+  "IDirectPlay3_GetPlayerAccount",
+  "IDirectPlay3_GetPlayerAddress",
+  "IDirectPlay3_GetPlayerCaps",
+  "IDirectPlay3_GetPlayerData",
+  "IDirectPlay3_GetPlayerFlags",
+  "IDirectPlay3_GetPlayerName",
+  "IDirectPlay3_GetSessionDesc",
+  "IDirectPlay3_Initialize",
+  "IDirectPlay3_InitializeConnection",
+  "IDirectPlay3_Open",
+  "IDirectPlay3_QueryInterface",
+  "IDirectPlay3_Receive",
+  "IDirectPlay3_Release",
+  "IDirectPlay3_SecureOpen",
+  "IDirectPlay3_Send",
+  "IDirectPlay3_SendChatMessage",
+  "IDirectPlay3_SetGroupConnectionSettings",
+  "IDirectPlay3_SetGroupData",
+  "IDirectPlay3_SetGroupName",
+  "IDirectPlay3_SetPlayerData",
+  "IDirectPlay3_SetPlayerName",
+  "IDirectPlay3_SetSessionDesc",
+  "IDirectPlay3_StartSession",
+  "IDirectPlay4",
+  "IDirectPlay4A",
+  "IDirectPlayLobby",
+  "IDirectPlayLobby2",
+  "IDirectPlayLobby2A",
+  "IDirectPlayLobby3",
+  "IDirectPlayLobby3A",
+  "IDirectPlayLobbyA",
+  "IDirectPlayLobby_AddRef",
+  "IDirectPlayLobby_Connect",
+  "IDirectPlayLobby_ConnectEx",
+  "IDirectPlayLobby_CreateAddress",
+  "IDirectPlayLobby_CreateCompoundAddress",
+  "IDirectPlayLobby_EnumAddress",
+  "IDirectPlayLobby_EnumAddressTypes",
+  "IDirectPlayLobby_EnumLocalApplications",
+  "IDirectPlayLobby_GetConnectionSettings",
+  "IDirectPlayLobby_QueryInterface",
+  "IDirectPlayLobby_ReceiveLobbyMessage",
+  "IDirectPlayLobby_RegisterApplication",
+  "IDirectPlayLobby_Release",
+  "IDirectPlayLobby_RunApplication",
+  "IDirectPlayLobby_SendLobbyMessage",
+  "IDirectPlayLobby_SetConnectionSettings",
+  "IDirectPlayLobby_SetLobbyMessageEvent",
+  "IDirectPlayLobby_UnregisterApplication",
+  "IDirectPlayLobby_WaitForConnectionSettings",
+  "IDirectPlayX_AddGroupToGroup",
+  "IDirectPlayX_AddPlayerToGroup",
+  "IDirectPlayX_AddRef",
+  "IDirectPlayX_CancelMessage",
+  "IDirectPlayX_CancelPriority",
+  "IDirectPlayX_Close",
+  "IDirectPlayX_CreateGroup",
+  "IDirectPlayX_CreateGroupInGroup",
+  "IDirectPlayX_CreatePlayer",
+  "IDirectPlayX_DeleteGroupFromGroup",
+  "IDirectPlayX_DeletePlayerFromGroup",
+  "IDirectPlayX_DestroyGroup",
+  "IDirectPlayX_DestroyPlayer",
+  "IDirectPlayX_EnumConnections",
+  "IDirectPlayX_EnumGroupPlayers",
+  "IDirectPlayX_EnumGroups",
+  "IDirectPlayX_EnumGroupsInGroup",
+  "IDirectPlayX_EnumPlayers",
+  "IDirectPlayX_EnumSessions",
+  "IDirectPlayX_GetCaps",
+  "IDirectPlayX_GetGroupConnectionSettings",
+  "IDirectPlayX_GetGroupData",
+  "IDirectPlayX_GetGroupFlags",
+  "IDirectPlayX_GetGroupName",
+  "IDirectPlayX_GetGroupOwner",
+  "IDirectPlayX_GetGroupParent",
+  "IDirectPlayX_GetMessageCount",
+  "IDirectPlayX_GetMessageQueue",
+  "IDirectPlayX_GetPlayerAccount",
+  "IDirectPlayX_GetPlayerAddress",
+  "IDirectPlayX_GetPlayerCaps",
+  "IDirectPlayX_GetPlayerData",
+  "IDirectPlayX_GetPlayerFlags",
+  "IDirectPlayX_GetPlayerName",
+  "IDirectPlayX_GetSessionDesc",
+  "IDirectPlayX_Initialize",
+  "IDirectPlayX_InitializeConnection",
+  "IDirectPlayX_Open",
+  "IDirectPlayX_QueryInterface",
+  "IDirectPlayX_Receive",
+  "IDirectPlayX_Release",
+  "IDirectPlayX_SecureOpen",
+  "IDirectPlayX_Send",
+  "IDirectPlayX_SendChatMessage",
+  "IDirectPlayX_SendEx",
+  "IDirectPlayX_SetGroupConnectionSettings",
+  "IDirectPlayX_SetGroupData",
+  "IDirectPlayX_SetGroupName",
+  "IDirectPlayX_SetGroupOwner",
+  "IDirectPlayX_SetPlayerData",
+  "IDirectPlayX_SetPlayerName",
+  "IDirectPlayX_SetSessionDesc",
+  "IDirectPlayX_StartSession",
+  "IDirectPlay_AddPlayerToGroup",
+  "IDirectPlay_AddRef",
+  "IDirectPlay_Close",
+  "IDirectPlay_CreateGroup",
+  "IDirectPlay_CreatePlayer",
+  "IDirectPlay_DeletePlayerFromGroup",
+  "IDirectPlay_DestroyGroup",
+  "IDirectPlay_DestroyPlayer",
+  "IDirectPlay_EnableNewPlayers",
+  "IDirectPlay_EnumGroupPlayers",
+  "IDirectPlay_EnumGroups",
+  "IDirectPlay_EnumPlayers",
+  "IDirectPlay_EnumSessions",
+  "IDirectPlay_GetCaps",
+  "IDirectPlay_GetMessageCount",
+  "IDirectPlay_GetPlayerCaps",
+  "IDirectPlay_GetPlayerName",
+  "IDirectPlay_Initialize",
+  "IDirectPlay_Open",
+  "IDirectPlay_QueryInterface",
+  "IDirectPlay_Receive",
+  "IDirectPlay_Release",
+  "IDirectPlay_SaveSession",
+  "IDirectPlay_Send",
+  "IDirectPlay_SetPlayerName"
+ ]
+}

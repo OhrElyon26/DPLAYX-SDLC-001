@@ -1,0 +1,655 @@
+{
+ "generated_from": [
+  "dplay.h",
+  "dplobby.h"
+ ],
+ "guid_count": 34,
+ "guids": [
+  {
+   "name": "CLSID_DirectPlay",
+   "kind": "CLSID",
+   "guid": "d1eb6d20-8923-11d0-9d97-00a0c90a43cb",
+   "components": [
+    3521867040,
+    35107,
+    4560,
+    157,
+    151,
+    0,
+    160,
+    201,
+    10,
+    67,
+    203
+   ],
+   "source": "dplay.h"
+  },
+  {
+   "name": "IID_IDirectPlay",
+   "kind": "IID",
+   "guid": "5454e9a0-db65-11ce-921c-00aa006c4972",
+   "components": [
+    1414850976,
+    56165,
+    4558,
+    146,
+    28,
+    0,
+    170,
+    0,
+    108,
+    73,
+    114
+   ],
+   "source": "dplay.h"
+  },
+  {
+   "name": "IID_IDirectPlay2",
+   "kind": "IID",
+   "guid": "2b74f7c0-9154-11cf-a9cd-00aa006886e3",
+   "components": [
+    729085888,
+    37204,
+    4559,
+    169,
+    205,
+    0,
+    170,
+    0,
+    104,
+    134,
+    227
+   ],
+   "source": "dplay.h"
+  },
+  {
+   "name": "IID_IDirectPlay2A",
+   "kind": "IID",
+   "guid": "9d460580-a822-11cf-960c-0080c7534e82",
+   "components": [
+    2638611840,
+    43042,
+    4559,
+    150,
+    12,
+    0,
+    128,
+    199,
+    83,
+    78,
+    130
+   ],
+   "source": "dplay.h"
+  },
+  {
+   "name": "IID_IDirectPlay3",
+   "kind": "IID",
+   "guid": "133efe40-32dc-11d0-9cfb-00a0c90a43cb",
+   "components": [
+    322895424,
+    13020,
+    4560,
+    156,
+    251,
+    0,
+    160,
+    201,
+    10,
+    67,
+    203
+   ],
+   "source": "dplay.h"
+  },
+  {
+   "name": "IID_IDirectPlay3A",
+   "kind": "IID",
+   "guid": "133efe41-32dc-11d0-9cfb-00a0c90a43cb",
+   "components": [
+    322895425,
+    13020,
+    4560,
+    156,
+    251,
+    0,
+    160,
+    201,
+    10,
+    67,
+    203
+   ],
+   "source": "dplay.h"
+  },
+  {
+   "name": "IID_IDirectPlay4",
+   "kind": "IID",
+   "guid": "0ab1c530-4745-11d1-a7a1-0000f803abfc",
+   "components": [
+    179422512,
+    18245,
+    4561,
+    167,
+    161,
+    0,
+    0,
+    248,
+    3,
+    171,
+    252
+   ],
+   "source": "dplay.h"
+  },
+  {
+   "name": "IID_IDirectPlay4A",
+   "kind": "IID",
+   "guid": "0ab1c531-4745-11d1-a7a1-0000f803abfc",
+   "components": [
+    179422513,
+    18245,
+    4561,
+    167,
+    161,
+    0,
+    0,
+    248,
+    3,
+    171,
+    252
+   ],
+   "source": "dplay.h"
+  },
+  {
+   "name": "DPSPGUID_IPX",
+   "kind": "DPSPGUID",
+   "guid": "685bc400-9d2c-11cf-a9cd-00aa006886e3",
+   "components": [
+    1750844416,
+    40236,
+    4559,
+    169,
+    205,
+    0,
+    170,
+    0,
+    104,
+    134,
+    227
+   ],
+   "source": "dplay.h"
+  },
+  {
+   "name": "DPSPGUID_TCPIP",
+   "kind": "DPSPGUID",
+   "guid": "36e95ee0-8577-11cf-960c-0080c7534e82",
+   "components": [
+    921263840,
+    34167,
+    4559,
+    150,
+    12,
+    0,
+    128,
+    199,
+    83,
+    78,
+    130
+   ],
+   "source": "dplay.h"
+  },
+  {
+   "name": "DPSPGUID_SERIAL",
+   "kind": "DPSPGUID",
+   "guid": "0f1d6860-88d9-11cf-9c4e-00a0c905425e",
+   "components": [
+    253585504,
+    35033,
+    4559,
+    156,
+    78,
+    0,
+    160,
+    201,
+    5,
+    66,
+    94
+   ],
+   "source": "dplay.h"
+  },
+  {
+   "name": "DPSPGUID_MODEM",
+   "kind": "DPSPGUID",
+   "guid": "44eaa760-cb68-11cf-9c4e-00a0c905425e",
+   "components": [
+    1156228960,
+    52072,
+    4559,
+    156,
+    78,
+    0,
+    160,
+    201,
+    5,
+    66,
+    94
+   ],
+   "source": "dplay.h"
+  },
+  {
+   "name": "CLSID_DirectPlayLobby",
+   "kind": "CLSID",
+   "guid": "2fe8f810-b2a5-11d0-a787-0000f803abfc",
+   "components": [
+    803797008,
+    45733,
+    4560,
+    167,
+    135,
+    0,
+    0,
+    248,
+    3,
+    171,
+    252
+   ],
+   "source": "dplobby.h"
+  },
+  {
+   "name": "IID_IDirectPlayLobby",
+   "kind": "IID",
+   "guid": "af465c71-9588-11cf-a020-00aa006157ac",
+   "components": [
+    2940623985,
+    38280,
+    4559,
+    160,
+    32,
+    0,
+    170,
+    0,
+    97,
+    87,
+    172
+   ],
+   "source": "dplobby.h"
+  },
+  {
+   "name": "IID_IDirectPlayLobbyA",
+   "kind": "IID",
+   "guid": "26c66a70-b367-11cf-a024-00aa006157ac",
+   "components": [
+    650537584,
+    45927,
+    4559,
+    160,
+    36,
+    0,
+    170,
+    0,
+    97,
+    87,
+    172
+   ],
+   "source": "dplobby.h"
+  },
+  {
+   "name": "IID_IDirectPlayLobby2",
+   "kind": "IID",
+   "guid": "0194c220-a303-11d0-9c4f-00a0c905425e",
+   "components": [
+    26526240,
+    41731,
+    4560,
+    156,
+    79,
+    0,
+    160,
+    201,
+    5,
+    66,
+    94
+   ],
+   "source": "dplobby.h"
+  },
+  {
+   "name": "IID_IDirectPlayLobby2A",
+   "kind": "IID",
+   "guid": "1bb4af80-a303-11d0-9c4f-00a0c905425e",
+   "components": [
+    464826240,
+    41731,
+    4560,
+    156,
+    79,
+    0,
+    160,
+    201,
+    5,
+    66,
+    94
+   ],
+   "source": "dplobby.h"
+  },
+  {
+   "name": "IID_IDirectPlayLobby3",
+   "kind": "IID",
+   "guid": "2db72490-652c-11d1-a7a8-0000f803abfc",
+   "components": [
+    766977168,
+    25900,
+    4561,
+    167,
+    168,
+    0,
+    0,
+    248,
+    3,
+    171,
+    252
+   ],
+   "source": "dplobby.h"
+  },
+  {
+   "name": "IID_IDirectPlayLobby3A",
+   "kind": "IID",
+   "guid": "2db72491-652c-11d1-a7a8-0000f803abfc",
+   "components": [
+    766977169,
+    25900,
+    4561,
+    167,
+    168,
+    0,
+    0,
+    248,
+    3,
+    171,
+    252
+   ],
+   "source": "dplobby.h"
+  },
+  {
+   "name": "DPLPROPERTY_MessagesSupported",
+   "kind": "OTHER",
+   "guid": "762ccda1-d916-11d0-ba39-00c04fd7ed67",
+   "components": [
+    1982647713,
+    55574,
+    4560,
+    186,
+    57,
+    0,
+    192,
+    79,
+    215,
+    237,
+    103
+   ],
+   "source": "dplobby.h"
+  },
+  {
+   "name": "DPLPROPERTY_LobbyGuid",
+   "kind": "OTHER",
+   "guid": "f56920a0-d218-11d0-ba39-00c04fd7ed67",
+   "components": [
+    4117307552,
+    53784,
+    4560,
+    186,
+    57,
+    0,
+    192,
+    79,
+    215,
+    237,
+    103
+   ],
+   "source": "dplobby.h"
+  },
+  {
+   "name": "DPLPROPERTY_PlayerGuid",
+   "kind": "OTHER",
+   "guid": "b4319322-d20d-11d0-ba39-00c04fd7ed67",
+   "components": [
+    3023147810,
+    53773,
+    4560,
+    186,
+    57,
+    0,
+    192,
+    79,
+    215,
+    237,
+    103
+   ],
+   "source": "dplobby.h"
+  },
+  {
+   "name": "DPLPROPERTY_PlayerScore",
+   "kind": "OTHER",
+   "guid": "48784000-d219-11d0-ba39-00c04fd7ed67",
+   "components": [
+    1215840256,
+    53785,
+    4560,
+    186,
+    57,
+    0,
+    192,
+    79,
+    215,
+    237,
+    103
+   ],
+   "source": "dplobby.h"
+  },
+  {
+   "name": "DPAID_TotalSize",
+   "kind": "DPAID",
+   "guid": "1318f560-912c-11d0-9daa-00a0c90a43cb",
+   "components": [
+    320402784,
+    37164,
+    4560,
+    157,
+    170,
+    0,
+    160,
+    201,
+    10,
+    67,
+    203
+   ],
+   "source": "dplobby.h"
+  },
+  {
+   "name": "DPAID_ServiceProvider",
+   "kind": "DPAID",
+   "guid": "07d916c0-e0af-11cf-9c4e-00a0c905425e",
+   "components": [
+    131667648,
+    57519,
+    4559,
+    156,
+    78,
+    0,
+    160,
+    201,
+    5,
+    66,
+    94
+   ],
+   "source": "dplobby.h"
+  },
+  {
+   "name": "DPAID_LobbyProvider",
+   "kind": "DPAID",
+   "guid": "59b95640-9667-11d0-a77d-0000f803abfc",
+   "components": [
+    1505318464,
+    38503,
+    4560,
+    167,
+    125,
+    0,
+    0,
+    248,
+    3,
+    171,
+    252
+   ],
+   "source": "dplobby.h"
+  },
+  {
+   "name": "DPAID_Phone",
+   "kind": "DPAID",
+   "guid": "78ec89a0-e0af-11cf-9c4e-00a0c905425e",
+   "components": [
+    2028767648,
+    57519,
+    4559,
+    156,
+    78,
+    0,
+    160,
+    201,
+    5,
+    66,
+    94
+   ],
+   "source": "dplobby.h"
+  },
+  {
+   "name": "DPAID_PhoneW",
+   "kind": "DPAID",
+   "guid": "ba5a7a70-9dbf-11d0-9cc1-00a0c905425e",
+   "components": [
+    3126491760,
+    40383,
+    4560,
+    156,
+    193,
+    0,
+    160,
+    201,
+    5,
+    66,
+    94
+   ],
+   "source": "dplobby.h"
+  },
+  {
+   "name": "DPAID_Modem",
+   "kind": "DPAID",
+   "guid": "f6dcc200-a2fe-11d0-9c4f-00a0c905425e",
+   "components": [
+    4141662720,
+    41726,
+    4560,
+    156,
+    79,
+    0,
+    160,
+    201,
+    5,
+    66,
+    94
+   ],
+   "source": "dplobby.h"
+  },
+  {
+   "name": "DPAID_ModemW",
+   "kind": "DPAID",
+   "guid": "01fd92e0-a2ff-11d0-9c4f-00a0c905425e",
+   "components": [
+    33395424,
+    41727,
+    4560,
+    156,
+    79,
+    0,
+    160,
+    201,
+    5,
+    66,
+    94
+   ],
+   "source": "dplobby.h"
+  },
+  {
+   "name": "DPAID_INet",
+   "kind": "DPAID",
+   "guid": "c4a54da0-e0af-11cf-9c4e-00a0c905425e",
+   "components": [
+    3299167648,
+    57519,
+    4559,
+    156,
+    78,
+    0,
+    160,
+    201,
+    5,
+    66,
+    94
+   ],
+   "source": "dplobby.h"
+  },
+  {
+   "name": "DPAID_INetW",
+   "kind": "DPAID",
+   "guid": "e63232a0-9dbf-11d0-9cc1-00a0c905425e",
+   "components": [
+    3862049440,
+    40383,
+    4560,
+    156,
+    193,
+    0,
+    160,
+    201,
+    5,
+    66,
+    94
+   ],
+   "source": "dplobby.h"
+  },
+  {
+   "name": "DPAID_INetPort",
+   "kind": "DPAID",
+   "guid": "e4524541-8ea5-11d1-8a96-006097b01411",
+   "components": [
+    3830596929,
+    36517,
+    4561,
+    138,
+    150,
+    0,
+    96,
+    151,
+    176,
+    20,
+    17
+   ],
+   "source": "dplobby.h"
+  },
+  {
+   "name": "DPAID_ComPort",
+   "kind": "DPAID",
+   "guid": "f2f0ce00-e0af-11cf-9c4e-00a0c905425e",
+   "components": [
+    4075867648,
+    57519,
+    4559,
+    156,
+    78,
+    0,
+    160,
+    201,
+    5,
+    66,
+    94
+   ],
+   "source": "dplobby.h"
+  }
+ ]
+}

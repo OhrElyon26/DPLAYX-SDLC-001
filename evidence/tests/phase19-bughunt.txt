@@ -1,0 +1,47 @@
+Phase 19 bug hunt (EV-039..041) — 2026-12-12
+Fresh hunt after EV-038. Sibling sweeps cleared: all production
+unwrap() sites (checked-under-lock / constants), LEAVE peer cleanup,
+add_remote_player max_players enforcement, set_player/group_data
+(existence-guarded), destroy_group reparenting, cancel_message.
+
+EV-039 DestroyPlayer left stale transport peer (FIXED, red-first):
+DestroyPlayer removed the session player but never forgot the
+transport peers-map entry (the LEAVE path did). Late packets from
+that address kept resolving to the dead id — enqueue_inbound
+accepted messages from a destroyed player (phantom sender) — and
+a re-JOIN from the same address resurrected the dead id instead
+of allocating a fresh one. Fix: transport::forget_peer(id) from
+destroy_player_impl on successful removal. Regression test
+destroy_player_forgets_transport_peer (session guard lock).
+
+EV-040 Open(JOIN/CREATE) ignored transport failure (FIXED, red-first):
+open_impl discarded start_host()/join_host() results and returned
+S_OK, leaving phantom Joined state + host player when no host ACKed
+(or bind failed). Fix: capture bool; on failure reset to Idle and
+return DPERR_CONNECTIONLOST (0x88770168). Regression test
+open_join_failure_rolls_back (hr was 0 pre-fix).
+
+EV-041 Session passwords never enforced (FIXED):
+DPSESSIONDESC2.password was never read; JOIN wire had no password
+field, so any client could join a password-protected session.
+Fix: snapshot_desc also reads password; SessionInner.password
+stored (Open create/join, SetSessionDesc; cleared on reset);
+JOIN packet gains optional trailing u16-len password (old
+packets decode empty pw, old decoders ignore trailing field —
+wire-compatible); join_host sends the desc password; host_loop
+drops JOINs failing join_password_ok (empty session password =
+open). Tests join_password_wire_and_gate (roundtrip, old-format,
+truncation rejection, gate table).
+
+Verification: cargo fmt clean; cargo test --workspace exit 0
+(com-runtime 25 passed, +3); clippy 0 warnings; com-runtime lib
+10/10 repeated runs identical. xwin release PE32 i386 DLL
+ordinals patched+checked EXPORTS_OK, sha256 (patched)
+6f3092f24f95bb689d5af48b1901d3042159930940eafe5680d3f6fab5631245.
+Wine: smoke 65 PASS FAILS=0; two-process nettest HOST_DONE
+ok=true / CLIENT_DONE ok=true (ping client->host, pong
+host->client) on the new DLL. Real-Windows CI on push.
+Classification: OBSERVED (host + Wine; CI rerun on push).
+Cleared-not-fixed: enqueue_inbound claimed-from on client side
+(host is the trusted source in DPX1; roster guard would break
+relayed multi-client messages from not-yet-known peer ids).

@@ -1,0 +1,298 @@
+﻿Microsoft (R) COFF/PE Dumper Version 14.44.35229.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\GOG Games\Stronghold Crusader Extreme HD\Stronghold Crusader.exe
+
+File Type: EXECUTABLE IMAGE
+
+  Section contains the following imports:
+
+    SHFOLDER.dll
+                59E190 Import Address Table
+                5B4490 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                    1 SHGetFolderPathW
+
+    WSOCK32.dll
+                59E230 Import Address Table
+                5B4530 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                      Ordinal    52
+                      Ordinal    57
+                      Ordinal   115
+                      Ordinal   116
+
+    WINMM.dll
+                59E214 Import Address Table
+                5B4514 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                   A1 timeGetDevCaps
+                   9F timeBeginPeriod
+                   A5 timeSetEvent
+                   A4 timeKillEvent
+                   A0 timeEndPeriod
+                   A3 timeGetTime
+
+    DDRAW.dll
+                59E010 Import Address Table
+                5B4310 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                    8 DirectDrawCreate
+
+    DPLAYX.dll
+                59E018 Import Address Table
+                5B4318 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                      Ordinal     1
+
+    KERNEL32.dll
+                59E028 Import Address Table
+                5B4328 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                  155 GetEnvironmentStrings
+                   F6 FreeEnvironmentStringsA
+                   EE FlushFileBuffers
+                  143 GetCurrentProcessId
+                  174 GetLocaleInfoA
+                  1BA GetStringTypeA
+                  2A3 QueryPerformanceCounter
+                  2A4 QueryPerformanceFrequency
+                   F8 FreeLibrary
+                  252 LoadLibraryA
+                  1E9 GetVersionExA
+                  20A GlobalUnlock
+                  1FF GlobalFree
+                  203 GlobalLock
+                  1F8 GlobalAlloc
+                   4B CreateDirectoryA
+                  15E GetFileAttributesA
+                   CE FindClose
+                   DC FindNextFileA
+                   C3 FileTimeToDosDateTime
+                   D2 FindFirstFileA
+                  1E2 GetTimeZoneInformation
+                  202 GlobalHandle
+                  1DF GetTickCount
+                  173 GetLocalTime
+                   34 CloseHandle
+                  171 GetLastError
+                   60 CreateMutexA
+                  17D GetModuleFileNameA
+                   3A CompareStringA
+                  1F3 GetWindowsDirectoryA
+                   AF EnumSystemLocalesA
+                  229 InterlockedExchange
+                  328 SetLastError
+                  135 GetConsoleOutputCP
+                  399 WriteConsoleA
+                   53 CreateFileA
+                  337 SetStdHandle
+                  166 GetFileType
+                  324 SetHandleCount
+                  1B9 GetStdHandle
+                  21A HeapReAlloc
+                  381 VirtualAlloc
+                  383 VirtualFree
+                  212 HeapCreate
+                  214 HeapDestroy
+                  21C HeapSize
+                  146 GetCurrentThreadId
+                  364 TlsFree
+                  366 TlsSetValue
+                  363 TlsAlloc
+                  365 TlsGetValue
+                  193 GetOEMCP
+                   FD GetACP
+                  244 LCMapStringA
+                  1B7 GetStartupInfoA
+                  1A3 GetProcessHeap
+                  110 GetCommandLineA
+                   B9 ExitProcess
+                  2D7 RtlUnwind
+                  31B SetFilePointer
+                  2A7 RaiseException
+                  239 IsDebuggerPresent
+                  34A SetUnhandledExceptionFilter
+                  17F GetModuleHandleA
+                  1E3 GetUserDefaultLCID
+                  36E UnhandledExceptionFilter
+                  142 GetCurrentProcess
+                  35E TerminateProcess
+                  241 IsValidLocale
+                  228 InterlockedDecrement
+                  1C1 GetSystemDirectoryA
+                  310 SetEndOfFile
+                  356 Sleep
+                  223 InitializeCriticalSection
+                  313 SetEnvironmentVariableA
+                  133 GetConsoleMode
+                   81 DeleteCriticalSection
+                   98 EnterCriticalSection
+                  122 GetConsoleCP
+                  3A4 WriteFile
+                  2B5 ReadFile
+                  210 HeapAlloc
+                  216 HeapFree
+                  1CA GetSystemTimeAsFileTime
+                  251 LeaveCriticalSection
+                  22C InterlockedIncrement
+
+    USER32.dll
+                59E198 Import Address Table
+                5B4498 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                  1DF MessageBoxA
+                  2CF WaitMessage
+                  202 PostMessageA
+                    D BeginPaint
+                   C8 EndPaint
+                  204 PostQuitMessage
+                   8E DefWindowProcA
+                  1BA LoadCursorA
+                   F2 GetAsyncKeyState
+                   A1 DispatchMessageA
+                  2AA TranslateMessage
+                  13A GetMessageA
+                  200 PeekMessageA
+                  15D GetSystemMetrics
+                   60 CreateWindowExA
+                  216 RegisterClassA
+                  1BE LoadIconA
+                  22A ReleaseDC
+                  10C GetDC
+                  10B GetCursorPos
+                  24D SetCursor
+                  256 SetFocus
+                  2BC UpdateWindow
+                  283 SetWindowPos
+                    1 AdjustWindowRect
+                  26C SetRect
+                   40 ClientToScreen
+                   FF GetClientRect
+                  117 GetForegroundWindow
+                  1BB LoadCursorFromFileA
+
+    GDI32.dll
+                59E020 Import Address Table
+                5B4320 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                  16B GetDeviceCaps
+
+    comdlg32.dll
+                59E274 Import Address Table
+                5B4574 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                    B GetSaveFileNameA
+                    9 GetOpenFileNameA
+
+    ADVAPI32.dll
+                59E000 Import Address Table
+                5B4300 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                  1F7 RegQueryValueExA
+                  1CB RegCloseKey
+                  1EC RegOpenKeyExA
+
+    SHELL32.dll
+                59E188 Import Address Table
+                5B4488 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                  107 ShellExecuteA
+
+    ole32.dll
+                59E308 Import Address Table
+                5B4608 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                   10 CoCreateInstance
+                   69 CoUninitialize
+                   3B CoInitialize
+
+    binkw32.dll
+                59E244 Import Address Table
+                5B4544 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                   33 _BinkSetSoundSystem@8
+                   24 _BinkOpenMiles@4
+                    F _BinkClose@4
+                   22 _BinkOpen@8
+                   14 _BinkDoFrame@4
+                   27 _BinkPause@8
+                   12 _BinkDDSurfaceType@4
+                   36 _BinkSetVolume@12
+                   11 _BinkCopyToBuffer@28
+                   21 _BinkNextFrame@4
+                   37 _BinkWait@4
+
+    mss32.dll
+                59E280 Import Address Table
+                5B4580 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                   52 _AIL_close_stream@4
+                  149 _AIL_stream_status@4
+                  112 _AIL_set_redist_directory@4
+                  13C _AIL_startup@0
+                  152 _AIL_waveOutOpen@16
+                   44 _AIL_allocate_sample_handle@4
+                   8C _AIL_minimum_sample_buffer_size@12
+                   85 _AIL_mem_alloc_lock@4
+                   63 _AIL_end_sample@4
+                  11E _AIL_set_sample_type@12
+                  11A _AIL_set_sample_playback_rate@8
+                   95 _AIL_open_stream@12
+                  127 _AIL_set_stream_loop_count@8
+                  13A _AIL_start_stream@4
+                   D5 _AIL_sample_buffer_ready@4
+                   80 _AIL_load_sample_buffer@16
+                   CD _AIL_release_sample_handle@4
+                   86 _AIL_mem_free_lock@4
+                   4F _AIL_close_digital_driver@4
+                  134 _AIL_shutdown@0
+                   D2 _AIL_resume_sample@4
+                   96 _AIL_pause_stream@8
+                  13F _AIL_stop_sample@4
+                  110 _AIL_set_named_sample_file@20
+                  138 _AIL_start_sample@4
+                  119 _AIL_set_sample_pan@8
+                  117 _AIL_set_sample_loop_count@8
+                   6D _AIL_file_read@8
+                   6E _AIL_file_size@4
+                  120 _AIL_set_sample_volume@8
+                  12F _AIL_set_stream_volume@8
+                   DD _AIL_sample_status@4
+                   7B _AIL_init_sample@4
+
+  Summary
+
+     1E74000 .data
+       18000 .rdata
+       67000 .rsrc
+      19D000 .text

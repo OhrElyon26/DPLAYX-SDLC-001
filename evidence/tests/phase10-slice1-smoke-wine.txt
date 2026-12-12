@@ -1,0 +1,38 @@
+Phase 10 slice 1 Wine smoke test — 2026-12-12
+Environment: Wine 9.0 prefix /home/codespace/wp-test (WINEARCH=win64 WoW64), WINEDLLOVERRIDES=dplayx=n, clean env + xvfb-run.
+Binary: target/i686-pc-windows-msvc/debug/dplayx.dll sha256 46fce285e297b048f5e02428410fcf3e03a4892640ec3657204c595ec0cd7179 (after scripts/build/fix-export-ordinals.py).
+Harness: evidence/tests/winetest-main.rs. 29 PASS / FAILS=0 (16 foundation + 13 Phase 10: Open/Create/Destroy/GetPlayerName/EnumPlayers/EnumConnections/GetSessionDesc/lobby CreateInstance+QI+EnumAddress/Close).
+Classification: Wine development evidence only — NOT Windows referee verification (DEC-006).
+Lobby catalogue arity correction (args incl. this) recorded in evidence/interfaces/lobby-catalogue.json.
+Raw output:
+CHECK LoadLibrary PASS
+CHECK DirectPlayCreate hr=0x00000000 PASS
+CHECK QI(IID_IDirectPlay4) hr=0x0 identity PASS
+CHECK QI(IID_IDirectPlay4A) hr=0x0 PASS
+CHECK QI(bogus) hr=0x80004002 null PASS
+CHECK slot18 probe hr=0x8877001e size=105 PASS
+CHECK slot18 fetch hr=0x0 size=105 PASS
+CHECK chunks total=105 sp=0x7d916c0 modem=0xf6dcc200 mlen=25 PASS
+CHECK modem payload double-NUL PASS
+CHECK slot19 caps hr=0x0 size=40 maxbuf=0xffffffff maxplayers=0x10000 PASS
+CHECK slot19 badsize hr=0x80070057 PASS
+CHECK slot14 probe hr=0x8877001e size=40 PASS
+CHECK AddRef=4 Release=1 PASS
+CHECK GetClassObject(bogus) hr=0x80040111 PASS
+CHECK GetClassObject(CLSID_DP) hr=0x0 PASS
+CHECK Factory.CreateInstance(IID4) hr=0x0 identity PASS
+CHECK slot24 Open(CREATE) hr=0x0 PASS
+CHECK slot6 CreatePlayer hr=0x0 id=1 PASS
+CHECK slot6 CreatePlayer2 hr=0x0 id=2 PASS
+CHECK slot21 probe hr=0x8877001e size=23 PASS
+CHECK slot21 fetch hr=0x0 size=23 PASS
+CHECK slot12 EnumPlayers hr=0x0 count=2 last=2 PASS
+CHECK slot9 Destroy hr=0x0 again=0x88770096 PASS
+CHECK slot35 EnumConnections hr=0x0 count=3 first=0xf1d6860 size=80 PASS
+CHECK slot22 GetSessionDesc probe=0x8877001e fetch=0x0 size=92 PASS
+CHECK Factory.CreateInstance(Lobby3) hr=0x0 PASS
+CHECK Lobby QI(Lobby3) hr=0x0 identity PASS
+CHECK Lobby slot5 EnumAddress hr=0x0 chunks=3 PASS
+CHECK slot4 Close hr=0x0 players_after=0 PASS
+FAILS=0
+X connection to :99 broken (explicit kill or server shutdown).

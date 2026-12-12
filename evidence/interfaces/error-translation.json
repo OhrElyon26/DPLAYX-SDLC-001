@@ -1,0 +1,145 @@
+{
+ "core": [
+  {
+   "name": "DPERR_BUFFERTOOSMALL",
+   "kind": "dphresult",
+   "code": 30,
+   "hresult": "0x8877001e",
+   "source": "dplay.h"
+  },
+  {
+   "name": "DPERR_INVALIDPARAM",
+   "kind": "com_alias",
+   "alias_of": "E_INVALIDARG",
+   "code": null,
+   "hresult": "0x80070057",
+   "source": "dplay.h"
+  },
+  {
+   "name": "DPERR_INVALIDPARAMS",
+   "kind": "com_alias",
+   "alias_of": "DPERR_INVALIDPARAM",
+   "code": null,
+   "hresult": "0x80070057",
+   "source": "dplay.h"
+  },
+  {
+   "name": "DPERR_INVALIDOBJECT",
+   "kind": "dphresult",
+   "code": 130,
+   "hresult": "0x88770082",
+   "source": "dplay.h"
+  },
+  {
+   "name": "DPERR_UNINITIALIZED",
+   "kind": "dphresult",
+   "code": 320,
+   "hresult": "0x88770140",
+   "source": "dplay.h"
+  },
+  {
+   "name": "DPERR_INVALIDPLAYER",
+   "kind": "dphresult",
+   "code": 150,
+   "hresult": "0x88770096",
+   "source": "dplay.h"
+  },
+  {
+   "name": "DPERR_NOMEMORY",
+   "kind": "com_alias",
+   "alias_of": "E_OUTOFMEMORY",
+   "code": null,
+   "hresult": "0x8007000e",
+   "source": "dplay.h"
+  },
+  {
+   "name": "DPERR_NOCONNECTION",
+   "kind": "dphresult",
+   "code": 170,
+   "hresult": "0x887700aa",
+   "source": "dplay.h"
+  },
+  {
+   "name": "DPERR_NOMESSAGES",
+   "kind": "dphresult",
+   "code": 190,
+   "hresult": "0x887700be",
+   "source": "dplay.h"
+  },
+  {
+   "name": "DPERR_NOSESSIONS",
+   "kind": "dphresult",
+   "code": 220,
+   "hresult": "0x887700dc",
+   "source": "dplay.h"
+  },
+  {
+   "name": "DPERR_SESSIONLOST",
+   "kind": "dphresult",
+   "code": 310,
+   "hresult": "0x88770136",
+   "source": "dplay.h"
+  },
+  {
+   "name": "DPERR_SENDTOOBIG",
+   "kind": "dphresult",
+   "code": 230,
+   "hresult": "0x887700e6",
+   "source": "dplay.h"
+  },
+  {
+   "name": "DPERR_UNAVAILABLE",
+   "kind": "dphresult",
+   "code": 250,
+   "hresult": "0x887700fa",
+   "source": "dplay.h"
+  },
+  {
+   "name": "DPERR_UNSUPPORTED",
+   "kind": "com_alias",
+   "alias_of": "E_NOTIMPL",
+   "code": null,
+   "hresult": "0x80004001",
+   "source": "dplay.h"
+  },
+  {
+   "name": "DPERR_GENERIC",
+   "kind": "com_alias",
+   "alias_of": "E_FAIL",
+   "code": null,
+   "hresult": "0x80004005",
+   "source": "dplay.h"
+  },
+  {
+   "name": "DPERR_EXCEPTION",
+   "kind": "dphresult",
+   "code": 90,
+   "hresult": "0x8877005a",
+   "source": "dplay.h"
+  },
+  {
+   "name": "DPERR_ALREADYINITIALIZED",
+   "kind": "dphresult",
+   "code": 5,
+   "hresult": "0x88770005",
+   "source": "dplay.h"
+  },
+  {
+   "name": "DPERR_PENDING",
+   "kind": "com_alias",
+   "alias_of": "E_PENDING",
+   "code": null,
+   "hresult": "0x8000000a",
+   "source": "dplay.h"
+  },
+  {
+   "name": "DPERR_NOINTERFACE",
+   "kind": "com_alias",
+   "alias_of": "E_NOINTERFACE",
+   "code": null,
+   "hresult": "0x80004002",
+   "source": "dplay.h"
+  }
+ ],
+ "missing": []
+}

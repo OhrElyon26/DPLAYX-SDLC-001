@@ -1,0 +1,916 @@
+{
+ "source": "dplay.h STDMETHOD declarations; selected variant = highest-line (IDirectPlay4A block) among variants whose nargs equals ret-implied arity",
+ "methods_found": 55,
+ "missing_from_53": [],
+ "arity_mismatches": [],
+ "slots": [
+  {
+   "slot": 0,
+   "offset": "0x00",
+   "method": "QueryInterface",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e08a440",
+   "nargs_implied_by_ret": 2,
+   "signature_selected": "QueryInterface(THIS_ REFIID riid, void** ppvObject)",
+   "sig_line": 442,
+   "sig_nargs": 2,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    2
+   ]
+  },
+  {
+   "slot": 1,
+   "offset": "0x04",
+   "method": "AddRef",
+   "nargs_listed": 0,
+   "ret": "0x04",
+   "function_va": "0x5e08a600",
+   "nargs_implied_by_ret": 0,
+   "signature_selected": "AddRef(THIS)",
+   "sig_line": 443,
+   "sig_nargs": 0,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    0
+   ]
+  },
+  {
+   "slot": 2,
+   "offset": "0x08",
+   "method": "Release",
+   "nargs_listed": 0,
+   "ret": "0x04",
+   "function_va": "0x5e08a9b0",
+   "nargs_implied_by_ret": 0,
+   "signature_selected": "Release(THIS)",
+   "sig_line": 444,
+   "sig_nargs": 0,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    0
+   ]
+  },
+  {
+   "slot": 3,
+   "offset": "0x0C",
+   "method": "AddPlayerToGroup",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e08b210",
+   "nargs_implied_by_ret": 2,
+   "signature_selected": "AddPlayerToGroup(THIS_ DPID idGroup, DPID idPlayer)",
+   "sig_line": 446,
+   "sig_nargs": 2,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    2
+   ]
+  },
+  {
+   "slot": 4,
+   "offset": "0x10",
+   "method": "Close",
+   "nargs_listed": 0,
+   "ret": "0x04",
+   "function_va": "0x5e08b4f0",
+   "nargs_implied_by_ret": 0,
+   "signature_selected": "Close(THIS)",
+   "sig_line": 447,
+   "sig_nargs": 0,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    0
+   ]
+  },
+  {
+   "slot": 5,
+   "offset": "0x14",
+   "method": "CreateGroup",
+   "nargs_listed": 5,
+   "ret": "0x18",
+   "function_va": "0x5e08c270",
+   "nargs_implied_by_ret": 5,
+   "signature_selected": "CreateGroup(THIS_ LPDPID lpidGroup, LPDPNAME lpGroupName, LPVOID lpData, DWORD dwDataSize, DWORD dwFlags)",
+   "sig_line": 543,
+   "sig_nargs": 5,
+   "arity_match": true,
+   "variants": 2,
+   "variant_nargs": [
+    3,
+    5
+   ]
+  },
+  {
+   "slot": 6,
+   "offset": "0x18",
+   "method": "CreatePlayer",
+   "nargs_listed": 6,
+   "ret": "0x1C",
+   "function_va": "0x5e08c200",
+   "nargs_implied_by_ret": 6,
+   "signature_selected": "CreatePlayer(THIS_ LPDPID lpidPlayer, LPDPNAME lpPlayerName, HANDLE hEvent, LPVOID lpData, DWORD dwDataSize, DWORD dwFlags)",
+   "sig_line": 544,
+   "sig_nargs": 6,
+   "arity_match": true,
+   "variants": 2,
+   "variant_nargs": [
+    4,
+    6
+   ]
+  },
+  {
+   "slot": 7,
+   "offset": "0x1C",
+   "method": "DeletePlayerFromGroup",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e08ca60",
+   "nargs_implied_by_ret": 2,
+   "signature_selected": "DeletePlayerFromGroup(THIS_ DPID idGroup, DPID idPlayer)",
+   "sig_line": 450,
+   "sig_nargs": 2,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    2
+   ]
+  },
+  {
+   "slot": 8,
+   "offset": "0x20",
+   "method": "DestroyGroup",
+   "nargs_listed": 1,
+   "ret": "0x08",
+   "function_va": "0x5e08d2c0",
+   "nargs_implied_by_ret": 1,
+   "signature_selected": "DestroyGroup(THIS_ DPID idGroup)",
+   "sig_line": 452,
+   "sig_nargs": 1,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    1
+   ]
+  },
+  {
+   "slot": 9,
+   "offset": "0x24",
+   "method": "DestroyPlayer",
+   "nargs_listed": 1,
+   "ret": "0x08",
+   "function_va": "0x5e08cee0",
+   "nargs_implied_by_ret": 1,
+   "signature_selected": "DestroyPlayer(THIS_ DPID idPlayer)",
+   "sig_line": 451,
+   "sig_nargs": 1,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    1
+   ]
+  },
+  {
+   "slot": 10,
+   "offset": "0x28",
+   "method": "EnumGroupPlayers",
+   "nargs_listed": 5,
+   "ret": "0x18",
+   "function_va": "0x5e091be0",
+   "nargs_implied_by_ret": 5,
+   "signature_selected": "EnumGroupPlayers(THIS_ DPID idGroup, LPGUID lpguidInstance, LPDPENUMPLAYERSCALLBACK2 lpEnumPlayersCallback2, LPVOID lpContext, DWORD dwFlags)",
+   "sig_line": 548,
+   "sig_nargs": 5,
+   "arity_match": true,
+   "variants": 2,
+   "variant_nargs": [
+    4,
+    5
+   ]
+  },
+  {
+   "slot": 11,
+   "offset": "0x2C",
+   "method": "EnumGroups",
+   "nargs_listed": 4,
+   "ret": "0x14",
+   "function_va": "0x5e091e40",
+   "nargs_implied_by_ret": 4,
+   "signature_selected": "EnumGroups(THIS_ LPGUID lpguidInstance, LPDPENUMPLAYERSCALLBACK2 lpEnumPlayersCallback2, LPVOID lpContext, DWORD dwFlags)",
+   "sig_line": 549,
+   "sig_nargs": 4,
+   "arity_match": true,
+   "variants": 2,
+   "variant_nargs": [
+    4
+   ]
+  },
+  {
+   "slot": 12,
+   "offset": "0x30",
+   "method": "EnumPlayers",
+   "nargs_listed": 4,
+   "ret": "0x14",
+   "function_va": "0x5e0920e0",
+   "nargs_implied_by_ret": 4,
+   "signature_selected": "EnumPlayers(THIS_ LPGUID lpguidInstance, LPDPENUMPLAYERSCALLBACK2 lpEnumPlayersCallback2, LPVOID lpContext, DWORD dwFlags)",
+   "sig_line": 550,
+   "sig_nargs": 4,
+   "arity_match": true,
+   "variants": 2,
+   "variant_nargs": [
+    4
+   ]
+  },
+  {
+   "slot": 13,
+   "offset": "0x34",
+   "method": "EnumSessions",
+   "nargs_listed": 5,
+   "ret": "0x18",
+   "function_va": "0x5e0925e0",
+   "nargs_implied_by_ret": 5,
+   "signature_selected": "EnumSessions(THIS_ LPDPSESSIONDESC2 lpsd, DWORD dwTimeout, LPDPENUMSESSIONSCALLBACK2 lpEnumSessionsCallback2, LPVOID lpContext, DWORD dwFlags)",
+   "sig_line": 551,
+   "sig_nargs": 5,
+   "arity_match": true,
+   "variants": 2,
+   "variant_nargs": [
+    5
+   ]
+  },
+  {
+   "slot": 14,
+   "offset": "0x38",
+   "method": "GetCaps",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e08d790",
+   "nargs_implied_by_ret": 2,
+   "signature_selected": "GetCaps(THIS_ LPDPCAPS lpDPCaps, DWORD dwFlags)",
+   "sig_line": 552,
+   "sig_nargs": 2,
+   "arity_match": true,
+   "variants": 2,
+   "variant_nargs": [
+    1,
+    2
+   ]
+  },
+  {
+   "slot": 15,
+   "offset": "0x3C",
+   "method": "GetGroupData",
+   "nargs_listed": 4,
+   "ret": "0x14",
+   "function_va": "0x5e08dce0",
+   "nargs_implied_by_ret": 4,
+   "signature_selected": "GetGroupData(THIS_ DPID idGroup, LPVOID lpData, LPDWORD lpdwDataSize, DWORD dwFlags)",
+   "sig_line": 553,
+   "sig_nargs": 4,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    4
+   ]
+  },
+  {
+   "slot": 16,
+   "offset": "0x40",
+   "method": "GetGroupName",
+   "nargs_listed": 3,
+   "ret": "0x10",
+   "function_va": "0x5e08df80",
+   "nargs_implied_by_ret": 3,
+   "signature_selected": "GetGroupName(THIS_ DPID idGroup, LPVOID lpData, LPDWORD lpdwDataSize)",
+   "sig_line": 554,
+   "sig_nargs": 3,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    3
+   ]
+  },
+  {
+   "slot": 17,
+   "offset": "0x44",
+   "method": "GetMessageCount",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e08d7d0",
+   "nargs_implied_by_ret": 2,
+   "signature_selected": "GetMessageCount(THIS_ DPID idPlayer, LPDWORD lpdwCount)",
+   "sig_line": 459,
+   "sig_nargs": 2,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    2
+   ]
+  },
+  {
+   "slot": 18,
+   "offset": "0x48",
+   "method": "GetPlayerAddress",
+   "nargs_listed": 3,
+   "ret": "0x10",
+   "function_va": "0x5e08d900",
+   "nargs_implied_by_ret": 3,
+   "signature_selected": "GetPlayerAddress(THIS_ DPID idPlayer, LPVOID lpData, LPDWORD lpdwDataSize)",
+   "sig_line": 556,
+   "sig_nargs": 3,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    3
+   ]
+  },
+  {
+   "slot": 19,
+   "offset": "0x4C",
+   "method": "GetPlayerCaps",
+   "nargs_listed": 3,
+   "ret": "0x10",
+   "function_va": "0x5e08dab0",
+   "nargs_implied_by_ret": 3,
+   "signature_selected": "GetPlayerCaps(THIS_ DPID idPlayer, LPDPCAPS lpPlayerCaps, DWORD dwFlags)",
+   "sig_line": 557,
+   "sig_nargs": 3,
+   "arity_match": true,
+   "variants": 2,
+   "variant_nargs": [
+    2,
+    3
+   ]
+  },
+  {
+   "slot": 20,
+   "offset": "0x50",
+   "method": "GetPlayerData",
+   "nargs_listed": 4,
+   "ret": "0x14",
+   "function_va": "0x5e08dd30",
+   "nargs_implied_by_ret": 4,
+   "signature_selected": "GetPlayerData(THIS_ DPID idPlayer, LPVOID lpData, LPDWORD lpdwDataSize, DWORD dwFlags)",
+   "sig_line": 558,
+   "sig_nargs": 4,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    4
+   ]
+  },
+  {
+   "slot": 21,
+   "offset": "0x54",
+   "method": "GetPlayerName",
+   "nargs_listed": 3,
+   "ret": "0x10",
+   "function_va": "0x5e08dfd0",
+   "nargs_implied_by_ret": 3,
+   "signature_selected": "GetPlayerName(THIS_ DPID idPlayer, LPVOID lpData, LPDWORD lpdwDataSize)",
+   "sig_line": 559,
+   "sig_nargs": 3,
+   "arity_match": true,
+   "variants": 2,
+   "variant_nargs": [
+    3,
+    5
+   ]
+  },
+  {
+   "slot": 22,
+   "offset": "0x58",
+   "method": "GetSessionDesc",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e08e380",
+   "nargs_implied_by_ret": 2,
+   "signature_selected": "GetSessionDesc(THIS_ LPVOID lpData, LPDWORD lpdwDataSize)",
+   "sig_line": 560,
+   "sig_nargs": 2,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    2
+   ]
+  },
+  {
+   "slot": 23,
+   "offset": "0x5C",
+   "method": "Initialize",
+   "nargs_listed": 1,
+   "ret": "0x08",
+   "function_va": "0x5e08e3c0",
+   "nargs_implied_by_ret": 1,
+   "signature_selected": "Initialize(THIS_ LPGUID lpGUID)",
+   "sig_line": 462,
+   "sig_nargs": 1,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    1
+   ]
+  },
+  {
+   "slot": 24,
+   "offset": "0x60",
+   "method": "Open",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e08f210",
+   "nargs_implied_by_ret": 2,
+   "signature_selected": "Open(THIS_ LPDPSESSIONDESC2 lpsd, DWORD dwFlags)",
+   "sig_line": 562,
+   "sig_nargs": 2,
+   "arity_match": true,
+   "variants": 2,
+   "variant_nargs": [
+    1,
+    2
+   ]
+  },
+  {
+   "slot": 25,
+   "offset": "0x64",
+   "method": "Receive",
+   "nargs_listed": 5,
+   "ret": "0x18",
+   "function_va": "0x5e08f6a0",
+   "nargs_implied_by_ret": 5,
+   "signature_selected": "Receive(THIS_ LPDPID lpidFrom, LPDPID lpidTo, DWORD dwFlags, LPVOID lpData, LPDWORD lpdwDataSize)",
+   "sig_line": 464,
+   "sig_nargs": 5,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    5
+   ]
+  },
+  {
+   "slot": 26,
+   "offset": "0x68",
+   "method": "Send",
+   "nargs_listed": 4,
+   "ret": "0x18",
+   "function_va": "0x5e08f8e0",
+   "nargs_implied_by_ret": 5,
+   "signature_selected": "Send(THIS_ DPID idFrom, DPID idTo, DWORD dwFlags, LPVOID lpData, DWORD dwDataSize)",
+   "sig_line": 466,
+   "sig_nargs": 5,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    5
+   ]
+  },
+  {
+   "slot": 27,
+   "offset": "0x6C",
+   "method": "SetGroupData",
+   "nargs_listed": 4,
+   "ret": "0x14",
+   "function_va": "0x5e090610",
+   "nargs_implied_by_ret": 4,
+   "signature_selected": "SetGroupData(THIS_ DPID idGroup, LPVOID lpData, DWORD dwDataSize, DWORD dwFlags)",
+   "sig_line": 565,
+   "sig_nargs": 4,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    4
+   ]
+  },
+  {
+   "slot": 28,
+   "offset": "0x70",
+   "method": "SetGroupName",
+   "nargs_listed": 3,
+   "ret": "0x10",
+   "function_va": "0x5e090880",
+   "nargs_implied_by_ret": 3,
+   "signature_selected": "SetGroupName(THIS_ DPID idGroup, LPDPNAME lpGroupName, DWORD dwFlags)",
+   "sig_line": 566,
+   "sig_nargs": 3,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    3
+   ]
+  },
+  {
+   "slot": 29,
+   "offset": "0x74",
+   "method": "SetPlayerData",
+   "nargs_listed": 4,
+   "ret": "0x14",
+   "function_va": "0x5e090660",
+   "nargs_implied_by_ret": 4,
+   "signature_selected": "SetPlayerData(THIS_ DPID idPlayer, LPVOID lpData, DWORD dwDataSize, DWORD dwFlags)",
+   "sig_line": 567,
+   "sig_nargs": 4,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    4
+   ]
+  },
+  {
+   "slot": 30,
+   "offset": "0x78",
+   "method": "SetPlayerName",
+   "nargs_listed": 3,
+   "ret": "0x10",
+   "function_va": "0x5e0908d0",
+   "nargs_implied_by_ret": 3,
+   "signature_selected": "SetPlayerName(THIS_ DPID idPlayer, LPDPNAME lpPlayerName, DWORD dwFlags)",
+   "sig_line": 568,
+   "sig_nargs": 3,
+   "arity_match": true,
+   "variants": 2,
+   "variant_nargs": [
+    3
+   ]
+  },
+  {
+   "slot": 31,
+   "offset": "0x7C",
+   "method": "SetSessionDesc",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e090c40",
+   "nargs_implied_by_ret": 2,
+   "signature_selected": "SetSessionDesc(THIS_ LPDPSESSIONDESC2 lpSessDesc, DWORD dwFlags)",
+   "sig_line": 569,
+   "sig_nargs": 2,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    2
+   ]
+  },
+  {
+   "slot": 32,
+   "offset": "0x80",
+   "method": "AddGroupToGroup",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e08ad30",
+   "nargs_implied_by_ret": 2,
+   "signature_selected": "AddGroupToGroup(THIS_ DPID idParentGroup, DPID idGroup)",
+   "sig_line": 687,
+   "sig_nargs": 2,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    2
+   ]
+  },
+  {
+   "slot": 33,
+   "offset": "0x84",
+   "method": "CreateGroupInGroup",
+   "nargs_listed": 6,
+   "ret": "0x1C",
+   "function_va": "0x5e08c2e0",
+   "nargs_implied_by_ret": 6,
+   "signature_selected": "CreateGroupInGroup(THIS_ DPID idParentGroup, LPDPID lpidGroup, LPDPNAME lpGroupName, LPVOID lpData, DWORD dwDataSize, DWORD dwFlags)",
+   "sig_line": 688,
+   "sig_nargs": 6,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    6
+   ]
+  },
+  {
+   "slot": 34,
+   "offset": "0x88",
+   "method": "DeleteGroupFromGroup",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e08c620",
+   "nargs_implied_by_ret": 2,
+   "signature_selected": "DeleteGroupFromGroup(THIS_ DPID idParentGroup, DPID idGroup)",
+   "sig_line": 689,
+   "sig_nargs": 2,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    2
+   ]
+  },
+  {
+   "slot": 35,
+   "offset": "0x8C",
+   "method": "EnumConnections",
+   "nargs_listed": 4,
+   "ret": "0x14",
+   "function_va": "0x5e084460",
+   "nargs_implied_by_ret": 4,
+   "signature_selected": "EnumConnections(THIS_ LPCGUID lpguidApplication, LPDPENUMCONNECTIONSCALLBACK lpEnumCallback, LPVOID lpContext, DWORD dwFlags)",
+   "sig_line": 690,
+   "sig_nargs": 4,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    4
+   ]
+  },
+  {
+   "slot": 36,
+   "offset": "0x90",
+   "method": "EnumGroupsInGroup",
+   "nargs_listed": 6,
+   "ret": "0x18",
+   "function_va": "0x5e091900",
+   "nargs_implied_by_ret": 5,
+   "signature_selected": "EnumGroupsInGroup(THIS_ DPID idGroup, LPGUID lpguidInstance, LPDPENUMPLAYERSCALLBACK2 lpEnumCallback, LPVOID lpContext, DWORD dwFlags)",
+   "sig_line": 691,
+   "sig_nargs": 5,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    5
+   ]
+  },
+  {
+   "slot": 37,
+   "offset": "0x94",
+   "method": "GetGroupConnectionSettings",
+   "nargs_listed": 4,
+   "ret": "0x14",
+   "function_va": "0x5e0a2060",
+   "nargs_implied_by_ret": 4,
+   "signature_selected": "GetGroupConnectionSettings(THIS_ DWORD dwFlags, DPID idGroup, LPVOID lpData, LPDWORD lpdwDataSize)",
+   "sig_line": 692,
+   "sig_nargs": 4,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    4
+   ]
+  },
+  {
+   "slot": 38,
+   "offset": "0x98",
+   "method": "InitializeConnection",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e0845c0",
+   "nargs_implied_by_ret": 2,
+   "signature_selected": "InitializeConnection(THIS_ LPVOID lpConnection, DWORD dwFlags)",
+   "sig_line": 693,
+   "sig_nargs": 2,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    2
+   ]
+  },
+  {
+   "slot": 39,
+   "offset": "0x9C",
+   "method": "SecureOpen",
+   "nargs_listed": 4,
+   "ret": "0x14",
+   "function_va": "0x5e090d10",
+   "nargs_implied_by_ret": 4,
+   "signature_selected": "SecureOpen(THIS_ LPCDPSESSIONDESC2 lpsd, DWORD dwFlags, LPCDPSECURITYDESC lpSecurity, LPCDPCREDENTIALS lpCredentials)",
+   "sig_line": 694,
+   "sig_nargs": 4,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    4
+   ]
+  },
+  {
+   "slot": 40,
+   "offset": "0xA0",
+   "method": "SendChatMessage",
+   "nargs_listed": 4,
+   "ret": "0x14",
+   "function_va": "0x5e0910f0",
+   "nargs_implied_by_ret": 4,
+   "signature_selected": "SendChatMessage(THIS_ DPID idFrom, DPID idTo, DWORD dwFlags, LPDPCHAT lpChatMessage)",
+   "sig_line": 695,
+   "sig_nargs": 4,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    4
+   ]
+  },
+  {
+   "slot": 41,
+   "offset": "0xA4",
+   "method": "SetGroupConnectionSettings",
+   "nargs_listed": 3,
+   "ret": "0x10",
+   "function_va": "0x5e0a2480",
+   "nargs_implied_by_ret": 3,
+   "signature_selected": "SetGroupConnectionSettings(THIS_ DWORD dwFlags, DPID idGroup, LPDPLCONNECTION lpConnection)",
+   "sig_line": 696,
+   "sig_nargs": 3,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    3
+   ]
+  },
+  {
+   "slot": 42,
+   "offset": "0xA8",
+   "method": "StartSession",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e0a2980",
+   "nargs_implied_by_ret": 2,
+   "signature_selected": "StartSession(THIS_ DWORD dwFlags, DPID idGroup)",
+   "sig_line": 697,
+   "sig_nargs": 2,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    2
+   ]
+  },
+  {
+   "slot": 43,
+   "offset": "0xAC",
+   "method": "GetGroupFlags",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e08e140",
+   "nargs_implied_by_ret": 2,
+   "signature_selected": "GetGroupFlags(THIS_ DPID idGroup, LPDWORD lpdwFlags)",
+   "sig_line": 698,
+   "sig_nargs": 2,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    2
+   ]
+  },
+  {
+   "slot": 44,
+   "offset": "0xB0",
+   "method": "GetGroupParent",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e0912d0",
+   "nargs_implied_by_ret": 2,
+   "signature_selected": "GetGroupParent(THIS_ DPID idGroup, LPDPID lpidParent)",
+   "sig_line": 699,
+   "sig_nargs": 2,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    2
+   ]
+  },
+  {
+   "slot": 45,
+   "offset": "0xB4",
+   "method": "GetPlayerAccount",
+   "nargs_listed": 4,
+   "ret": "0x14",
+   "function_va": "0x5e0910a0",
+   "nargs_implied_by_ret": 4,
+   "signature_selected": "GetPlayerAccount(THIS_ DPID idPlayer, DWORD dwFlags, LPVOID lpData, LPDWORD lpdwDataSize)",
+   "sig_line": 700,
+   "sig_nargs": 4,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    4
+   ]
+  },
+  {
+   "slot": 46,
+   "offset": "0xB8",
+   "method": "GetPlayerFlags",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e08e100",
+   "nargs_implied_by_ret": 2,
+   "signature_selected": "GetPlayerFlags(THIS_ DPID idPlayer, LPDWORD lpdwFlags)",
+   "sig_line": 701,
+   "sig_nargs": 2,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    2
+   ]
+  },
+  {
+   "slot": 47,
+   "offset": "0xBC",
+   "method": "GetGroupOwner",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e0a21c0",
+   "nargs_implied_by_ret": 2,
+   "signature_selected": "GetGroupOwner(THIS_ DPID , LPDPID)",
+   "sig_line": 866,
+   "sig_nargs": 2,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    2
+   ]
+  },
+  {
+   "slot": 48,
+   "offset": "0xC0",
+   "method": "SetGroupOwner",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e0a2700",
+   "nargs_implied_by_ret": 2,
+   "signature_selected": "SetGroupOwner(THIS_ DPID , DPID)",
+   "sig_line": 867,
+   "sig_nargs": 2,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    2
+   ]
+  },
+  {
+   "slot": 49,
+   "offset": "0xC4",
+   "method": "SendEx",
+   "nargs_listed": 9,
+   "ret": "0x28",
+   "function_va": "0x5e08fc30",
+   "nargs_implied_by_ret": 9,
+   "signature_selected": "SendEx(THIS_ DPID , DPID , DWORD , LPVOID , DWORD , DWORD , DWORD , LPVOID , LPDWORD)",
+   "sig_line": 868,
+   "sig_nargs": 9,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    9
+   ]
+  },
+  {
+   "slot": 50,
+   "offset": "0xC8",
+   "method": "GetMessageQueue",
+   "nargs_listed": 5,
+   "ret": "0x18",
+   "function_va": "0x5e090170",
+   "nargs_implied_by_ret": 5,
+   "signature_selected": "GetMessageQueue(THIS_ DPID , DPID , DWORD , LPDWORD , LPDWORD)",
+   "sig_line": 869,
+   "sig_nargs": 5,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    5
+   ]
+  },
+  {
+   "slot": 51,
+   "offset": "0xCC",
+   "method": "CancelMessage",
+   "nargs_listed": 2,
+   "ret": "0x0C",
+   "function_va": "0x5e08fef0",
+   "nargs_implied_by_ret": 2,
+   "signature_selected": "CancelMessage(THIS_ DWORD , DWORD)",
+   "sig_line": 870,
+   "sig_nargs": 2,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    2
+   ]
+  },
+  {
+   "slot": 52,
+   "offset": "0xD0",
+   "method": "CancelPriority",
+   "nargs_listed": 3,
+   "ret": "0x10",
+   "function_va": "0x5e090060",
+   "nargs_implied_by_ret": 3,
+   "signature_selected": "CancelPriority(THIS_ DWORD , DWORD , DWORD)",
+   "sig_line": 871,
+   "sig_nargs": 3,
+   "arity_match": true,
+   "variants": 1,
+   "variant_nargs": [
+    3
+   ]
+  }
+ ]
+}

@@ -1,0 +1,56 @@
+Phase 16 bug hunt + fixes (EV-036) — 2026-12-12
+Scope: fresh hunt after EV-035. Focus: remaining state-machine seeding
+paths (same class as EV-033 Send) and decode robustness. Every fix below
+was red-first where the API allowed a test.
+
+FIXED:
+1. CreatePlayer had no Open-state guard (session.rs create_player_impl).
+   In Idle/Closed it allocated a player that survived into the next
+   Open (Open does not clear players; Open JOIN only inserts the host
+   placeholder when the map is empty, so pre-created players also
+   corrupted join semantics). Now requires Hosting/Joined, else
+   DPERR_UNINITIALIZED; announce_name not sent on the error path.
+   Red first: Idle create returned S_OK (0), expected 0x887701xx-class
+   DPERR_UNINITIALIZED (2289500480).
+2. CreateGroup / CreateGroupInGroup: same guard (groups survived Open).
+3. StartSession: set session_started=true in Idle. Now guarded.
+4. insert_player_with_id accepted id 0 (DPID_ALLPLAYERS sentinel) and
+   would insert a player-0 entry from a forged/malformed roster.
+   Now rejects id==0 before touching state.
+5. Codec robustness guard test: decode_never_panics_on_any_truncation
+   sweeps every truncation point and single-byte header corruptions of
+   all 7 packet encoders. No defect found; test added as regression
+   guard (decode is the first code remote bytes touch).
+
+Checked and OK (no change):
+- Close (reset) clears queue/players/groups; sequential Close->Open
+  leak (EV-035 F4) pinned by test.
+- Destroy/set-data/name paths validate existence; unknown ids return
+  DPERR_INVALIDPLAYER/GROUP.
+- QI/factory null handling; lobby EnumAddress checked walk.
+- poll_inbound/join_host source checks (EV-033/034); host MSG/
+  NAME_UPDATE sender resolution; LEAVE sender-only (EV-034).
+- Enumerate* null check + catch_ffi (EV-035 verification).
+
+Deferred (unchanged from EV-035 rationale):
+- F1 UDP token authentication (DPX1 v2 wire change).
+- Oversized-Send error return (local loopback semantics; F12 v2).
+- Create* guards are now in place internally (item 1-3 above) on the
+  EV-033 internal-consistency rationale; oracle differential still
+  unavailable, so this is a self-consistency fix, not an oracle claim.
+- Single shared queue, host-thread residual race window (generation
+  counter bounds it), alloc_id unreachable exhaustion (now panics
+  contained instead of wrapping).
+
+Verification (executed 2026-12-12):
+- cargo fmt --all --check: clean
+- cargo test --workspace: exit 0 (com-runtime 20 passed incl. new
+  guard segment + truncation test; session tests serialized)
+- cargo clippy --workspace --all-targets: 0 warnings
+- cargo xwin build -p dplayx --release: exit 0; ordinals patched+
+  checked OK; PE32 i386; static CRT (no VCRUNTIME140); sha256
+  09b1bae6fda34a2943d98c51734acedf8a9cc18a83875357b18caf3abc5ef0bb
+- Wine smoke (rebuilt harness): 65 PASS FAILS=0 exit 0
+- Wine nettest: discover BetaRoom, join id=2, ping/pong ok=true, exit 0
+- Real-Windows CI: on push (48944686707-lineage workflow, CRT gate incl.)
+Classification: OBSERVED (host + Wine; CI on push).

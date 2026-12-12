@@ -1,0 +1,43 @@
+EV-038 — COM registration lifecycle on real Windows (2026-12-12)
+CI: windows-latest run 48960304983 (SUCCESS). Harnesses:
+evidence/tests/regtest-main.rs, evidence/tests/comtest-main.rs.
+
+PROVEN ON REAL WINDOWS (required CI step):
+- DllRegisterServer (direct call): hr=0; both HKCU CLSID
+  InprocServer32 keys present, default value = built DLL path.
+- DllUnregisterServer: hr=0; both keys gone afterwards.
+=> Per-user registration lifecycle works on genuine Microsoft
+Windows. (REQ-OPS-002 strengthened; previously Wine-only.)
+
+FINDINGS (why activation + regsvr32 could not complete on the runner):
+1. regsvr32 (SysWOW64) HANGS on windows-latest when registering our
+   DLL (run 48958069218 cancelled after 5 min; orphan regsvr32
+   process at cleanup). Direct DllRegisterServer calls return
+   instantly — regsvr32 itself / its elevation path is the problem
+   on this image. CI therefore calls the exports directly.
+2. The runner image has an ORPHANED HKLM registration:
+   HKLM\Software\Classes\CLSID\{D1EB6D20-...}\InprocServer32
+   (default REG_EXPAND_SZ %SystemRoot%\system32\dplayx.dll,
+   ThreadingModel=Both) -> file absent. COM activation prefers
+   HKLM over HKCU, so CoCreateInstance fails REGDB_E_CLASSNOTREG
+   (0x80040154) despite valid HKCU registration. Copying our DLL
+   into System32/SysWOW64 did NOT fix loading (LoadLibrary FAIL —
+   consistent with KnownDLLs handling for the name).
+3. Runner token is NOT elevated: HKLM writes return
+   ERROR_ACCESS_DENIED (r=5) even with minimal KEY_SET_VALUE
+   access (KEY_ALL_ACCESS also denied). HKLM override impossible
+   in CI without elevation.
+4. A CLSCTX_ALL(0x17) CoCreateInstance retry segfaulted comtest
+   on the runner against the orphaned registration; diagnostic
+   removed (INPROC CoGetClassObject diagnostic retained).
+5. Harness bug found+fixed: IClassFactory GUID byte array had
+   7 elements (compile error caught locally before CI).
+
+NET: COM activation via registry remains UNPROVEN on real Windows
+from this CI image only — blocked by (2)+(3), both runner-image
+properties, not product defects. On a clean machine (no orphaned
+HKLM entry) or with an elevated install (regtest hklm-install
+mode provided), the proven HKCU registration is what activation
+consults. Classification: registration lifecycle OBSERVED (real
+Windows CI); activation still blocked-environment (clean/elevated
+Windows needed), same class as PERF-001/002 and TEST-002.

@@ -1,0 +1,142 @@
+{
+ "callbacks": [
+  {
+   "name": "LPDPENUMDPCALLBACKW",
+   "return": "BOOL",
+   "calling_convention": "CALLBACK (stdcall)",
+   "params": "LPGUID lpguidSP, LPWSTR lpSPName, DWORD dwMajorVersion, DWORD dwMinorVersion, LPVOID lpContext",
+   "source": "SHC_DirectPlay_Analysis_v2/analysis/dplay.h",
+   "line": 373
+  },
+  {
+   "name": "LPDPENUMDPCALLBACKA",
+   "return": "BOOL",
+   "calling_convention": "CALLBACK (stdcall)",
+   "params": "LPGUID lpguidSP, LPSTR lpSPName, /* ptr to str w/ driver description */ DWORD dwMajorVersion, /* Major # of driver spec in lpguidSP */ DWORD dwMinorVersion, /* Minor # of driver spec in lpguidSP */ LPVOID lpContext",
+   "source": "SHC_DirectPlay_Analysis_v2/analysis/dplay.h",
+   "line": 380
+  },
+  {
+   "name": "LPDPENUMCONNECTIONSCALLBACK",
+   "return": "BOOL",
+   "calling_convention": "CALLBACK (stdcall)",
+   "params": "LPCGUID lpguidSP, LPVOID lpConnection, DWORD dwConnectionSize, LPCDPNAME lpName, DWORD dwFlags, LPVOID lpContext",
+   "source": "SHC_DirectPlay_Analysis_v2/analysis/dplay.h",
+   "line": 394
+  },
+  {
+   "name": "LPDPENUMSESSIONSCALLBACK",
+   "return": "BOOL",
+   "calling_convention": "CALLBACK (stdcall)",
+   "params": "LPDPSESSIONDESC lpDPSessionDesc, LPVOID lpContext, LPDWORD lpdwTimeOut, DWORD dwFlags",
+   "source": "SHC_DirectPlay_Analysis_v2/analysis/dplay.h",
+   "line": 402
+  },
+  {
+   "name": "LPDPENUMPLAYERSCALLBACK",
+   "return": "BOOL",
+   "calling_convention": "CALLBACK (stdcall)",
+   "params": "DPID dpId, LPSTR lpFriendlyName, LPSTR lpFormalName, DWORD dwFlags, LPVOID lpContext",
+   "source": "SHC_DirectPlay_Analysis_v2/analysis/dplay.h",
+   "line": 413
+  },
+  {
+   "name": "LPDPENUMPLAYERSCALLBACK2",
+   "return": "BOOL",
+   "calling_convention": "CALLBACK (stdcall)",
+   "params": "DPID dpId, DWORD dwPlayerType, LPCDPNAME lpName, DWORD dwFlags, LPVOID lpContext",
+   "source": "SHC_DirectPlay_Analysis_v2/analysis/dplay.h",
+   "line": 420
+  },
+  {
+   "name": "LPDPENUMSESSIONSCALLBACK2",
+   "return": "BOOL",
+   "calling_convention": "CALLBACK (stdcall)",
+   "params": "LPCDPSESSIONDESC2 lpThisSD, LPDWORD lpdwTimeOut, DWORD dwFlags, LPVOID lpContext",
+   "source": "SHC_DirectPlay_Analysis_v2/analysis/dplay.h",
+   "line": 427
+  },
+  {
+   "name": "LPDPENUMADDRESSCALLBACK",
+   "return": "BOOL",
+   "calling_convention": "CALLBACK (stdcall)",
+   "params": "REFGUID guidDataType, DWORD dwDataSize, LPCVOID lpData, LPVOID lpContext",
+   "source": "SHC_DirectPlay_Analysis_v2/analysis/dplobby.h",
+   "line": 352
+  },
+  {
+   "name": "LPDPLENUMADDRESSTYPESCALLBACK",
+   "return": "BOOL",
+   "calling_convention": "CALLBACK (stdcall)",
+   "params": "REFGUID guidDataType, LPVOID lpContext, DWORD dwFlags",
+   "source": "SHC_DirectPlay_Analysis_v2/analysis/dplobby.h",
+   "line": 358
+  },
+  {
+   "name": "LPDPLENUMLOCALAPPLICATIONSCALLBACK",
+   "return": "BOOL",
+   "calling_convention": "CALLBACK (stdcall)",
+   "params": "LPCDPLAPPINFO lpAppInfo, LPVOID lpContext, DWORD dwFlags",
+   "source": "SHC_DirectPlay_Analysis_v2/analysis/dplobby.h",
+   "line": 363
+  }
+ ],
+ "memory_ownership": [
+  {
+   "id": "MO-01",
+   "topic": "Slot 18 (GetPlayerAddress) buffer ownership",
+   "rule": "Caller allocates (GlobalAlloc GMEM_MOVEABLE|GMEM_ZEROINIT, flags 0x42); NULL/short buffer probe returns DPERR_BUFFERTOOSMALL (0x8877001e) with required size written to *lpdwDataSize; provider fills chunk list; caller frees handle.",
+   "classification": "OBSERVED",
+   "source": "EV-003 probe evidence + REVERSE_ENGINEERING_REPORT \u00a74/\u00a76.1"
+  },
+  {
+   "id": "MO-02",
+   "topic": "Object lifetime / Release semantics",
+   "rule": "Singleton process-lifetime object; Release returns 1 and never frees; object survives repeated Release (caps probe releases twice then reuses).",
+   "classification": "OBSERVED",
+   "source": "Archive AIO \u00a73.1 C5; SHC_DirectPlay_Analysis_v2/evidence/contract_test.txt (Release returns 1 twice, object survives). Oracle-side reproduction pending (Wine differential)."
+  },
+  {
+   "id": "MO-03",
+   "topic": "QueryInterface identity",
+   "rule": "QI returns same object for the whole 4-family (IID_IUnknown/IDirectPlay/2/2A/3/3A/4/4A) with AddRef on success; other IIDs E_NOINTERFACE (0x80004002).",
+   "classification": "OBSERVED",
+   "source": "EV-004 (verified doc QI whitelist from 0x5e08a440; REA decompile 2026-12-12)"
+  },
+  {
+   "id": "MO-04",
+   "topic": "EnumSessions callback reentrancy",
+   "rule": "Historical shim invokes EnumSessions callback on a copy of the session list (re-entrancy protection). No oracle evidence in archives.",
+   "classification": "COMPATIBILITY-DECISION",
+   "source": "Archive AIO \u00a77.3 (shim behavior, not oracle-proven)"
+  },
+  {
+   "id": "MO-05",
+   "topic": "Receive DPNAME pointers",
+   "rule": "Historical shim rewrites dpnName short/long pointers to name bytes carried inline after DPMSG structs in caller buffer (pointer-fixup).",
+   "classification": "INFERRED",
+   "source": "Archive FIXES \u00a72.2 + AIO \u00a77.3; oracle behavior to reproduce"
+  },
+  {
+   "id": "MO-06",
+   "topic": "SessionDesc string ownership",
+   "rule": "Historical shim does not retain caller lpszSessionNameA/lpszPasswordA pointers; name serialized after DPSESSIONDESC2 in caller buffer on GetSessionDesc.",
+   "classification": "COMPATIBILITY-DECISION",
+   "source": "Archive FIXES \u00a72.3 (shim fix, not oracle-proven)"
+  },
+  {
+   "id": "MO-07",
+   "topic": "Enumeration callback stop semantics",
+   "rule": "Enumeration callbacks return BOOL; FALSE stops enumeration (consumer at 0x0047E160 returns TRUE to continue). Chunk overruns must be rejected, not clamped.",
+   "classification": "INFERRED",
+   "source": "REVERSE_ENGINEERING_REPORT \u00a75/\u00a76.1; SHIM_FIXES Fix 3"
+  },
+  {
+   "id": "MO-08",
+   "topic": "Lobby EnumAddress arguments",
+   "rule": "Lobby slot 5 args are (this, callback, pAddress, dwAddressSize VALUE, dwFlags) \u2014 arg4 is a size value, never write through it (oracle rejects with 0x80070057).",
+   "classification": "OBSERVED",
+   "source": "Archive AIO \u00a72.2 corrected by measurement + \u00a715.1; EV-007 context"
+  }
+ ]
+}

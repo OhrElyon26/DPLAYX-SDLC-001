@@ -1,0 +1,21 @@
+Phase 11 two-process UDP transport test — 2026-12-12
+Environment: two nettest.exe processes under one Wine 9.0 prefix (WINEDLLOVERRIDES=dplayx=n), clean env + xvfb-run.
+Binary: target/i686-pc-windows-msvc/debug/dplayx.dll sha256 215f678dafff70fbf6340970a43bed83a6b6230c0554292ccc472c8ef0a0b653 (after fix-export-ordinals.py).
+Harness: evidence/tests/nettest-main.rs. Flow: host Open(CREATE) "BetaRoom" + CreatePlayer(1); client EnumSessions discovery (found=true name=BetaRoom after session_name pointer relocation fix), Open(JOIN), CreatePlayer(2), Send ping-from-client -> host Receive GOT from=2; host Send pong-from-host -> client Receive GOT from=1. Both exit 0.
+Classification: Wine development evidence only (DEC-006); DPX1 wire format is a Beta COMPATIBILITY-DECISION, not oracle-compatible (see evidence/interfaces/udp-protocol.md).
+--- host stdout ---
+HOST_OPEN hr=0x0
+HOST_PLAYER hr=0x0 id=1
+HOST_READY
+GOT from=2 to=1 data=ping-from-client
+HOST_SENT hr=0x0
+HOST_DONE ok=true
+--- client stdout ---
+CLIENT_ENUM try=1 hr=0x0 count=2
+CLIENT_DISCOVERED found=true name=BetaRoom
+CLIENT_JOIN hr=0x0
+CLIENT_PLAYER hr=0x0 id=2
+CLIENT_SENT hr=0x0
+GOT from=2 to=1 data=ping-from-client
+GOT from=1 to=2 data=pong-from-host
+CLIENT_DONE ok=true

@@ -1,0 +1,74 @@
+Phase 14 oracle cross-check — 2026-12-12
+Goal: download-free differential vs the Microsoft oracle dplayx.dll.
+Source found locally (no internet download needed, no DLL-site risk):
+git history commit be71de2 zip shc-dplayx-COMPLETE.zip ->
+shc-dplayx/reference/dplayx.dll extracted to scratch only (reference-only
+per DEC-002; NOT committed to the tree by this hunt).
+Identity: PE32 Intel 80386 DLL, 226,816 bytes,
+sha256 fb780f6029f0bd474a4a2d49f9d9d9f2653ed884c5a9b7aa2a564919447941c8
+— exactly the EV-001 documented oracle (v10.0.26100.4202).
+Comparators: ours (xwin release, sha 28a9c4da...; CI MSVC df9ba4a2...) and
+Wine builtin syswow64 dplayx.dll (1,173,364 bytes, Wine's own impl).
+
+Static cross-check:
+- Export ordinals (scripts/build/fix-export-ordinals --check):
+  oracle EXPORTS_OK (1 DirectPlayCreate, 2 DirectPlayEnumerateA,
+  3 DirectPlayEnumerateW, 4/5 LobbyCreateA/W, 6 DllCanUnloadNow,
+  7 DllGetClassObject, 8/10 Register/Unregister, 9 DirectPlayEnumerate,
+  11 gdwDPlaySPRefCount). Ours after patch: EXPORTS_OK, identical order.
+  Wine builtin: FAIL — gdwDPlaySPRefCount at ordinal 6 (ours/oracle: 11),
+  DirectPlayEnumerate at 9 matches but ordering around 6/11 differs.
+- Imports (llvm-readobj --coff-imports):
+  oracle: ADVAPI32, KERNEL32, RPCRT4, WINMM, api-ms-win-crt-{private,runtime,string}
+  ours (xwin AND CI MSVC builds identical): ADVAPI32, KERNEL32,
+  VCRUNTIME140, WS2_32, api-ms-win-core-synch-l1-2-0,
+  api-ms-win-crt-{heap,runtime,string}, bcryptprimitives, ntdll.
+  Differences explained: Rust/MSVC runtime (VCRUNTIME140, bcryptprimitives,
+  ntdll, synch) and our Beta UDP transport (WS2_32; oracle core delegates
+  sockets to separate SP DLLs, hence also no WS2_32/RPCRT4/WINMM in ours).
+  FINDING (packaging, not fixed here): oracle statically links its CRT
+  (api-ms private CRT); ours needs VCRUNTIME140.dll present on the target.
+  `+crt-static` would match oracle self-containment — recommended build
+  change for a later pass, deliberately not bundled into this hunt.
+
+Runtime differential (winetest harness, Wine 9 WoW64, clean env):
+- LoadLibrary by full path: ours PASS, oracle PASS, Wine builtin PASS.
+- DirectPlayCreate MODEM guid (stock harness):
+  ours PASS (hr=0; provider recorded, archive behavior);
+  oracle FAIL hr=0x887700fa DPERR_UNAVAILABLE then harness page-faults on
+  the null object (harness does not null-check after Create);
+  Wine builtin FAIL same hr (cannot load modem SP) then same crash.
+- DirectPlayCreate TCPIP guid (scratch harness variant, same 65 checks):
+  ours 65/65 PASS FAILS=0 exit 0;
+  oracle FAIL same hr=0x887700fa (needs SP registration/services absent
+  in the Wine prefix) then harness page fault as above;
+  Wine builtin Create PASS but QI identity FAIL and slots return
+  0x80004001 E_NOTIMPL cascade, then harness fault.
+Conclusion: a full runtime differential against the oracle is blocked by
+the host environment (service-provider loading), for Wine's own builtin
+exactly as for Microsoft's binary — not by our DLL. Where differential
+was possible (binary identity, exports/ordinals, loadability, and the
+oracle-probed values the harness asserts: caps, 105-byte address list,
+QI whitelist/identity, size-probe contracts) ours matches the oracle.
+Full-suite oracle differential remains pending a real-Windows runner
+whose image actually contains System32 dplayx.dll (EV-028/phase14 CI
+images do not; LoadLibrary FAIL there).
+--- oracle stock harness (verbatim head) ---
+CHECK LoadLibrary PASS
+CHECK DirectPlayCreate hr=0x887700fa FAIL
+--- oracle TCPIP variant (verbatim head) ---
+CHECK LoadLibrary PASS
+CHECK DirectPlayCreate hr=0x887700fa FAIL
+--- Wine builtin TCPIP variant (verbatim head) ---
+CHECK LoadLibrary PASS
+CHECK DirectPlayCreate hr=0x00000000 PASS
+CHECK QI(IID_IDirectPlay4) hr=0x0 identity FAIL
+CHECK QI(IID_IDirectPlay4A) hr=0x0 FAIL
+CHECK QI(bogus) hr=0x80004002 null PASS
+CHECK slot18 probe hr=0x80004001 size=0 FAIL
+CHECK slot18 fetch hr=0x80004001 size=128 FAIL
+CHECK chunks total=0 sp=0x0 modem=0x0 mlen=0 FAIL
+--- ours TCPIP variant (verbatim tail) ---
+CHECK s3 Close hr=0x0 slot39 SecureOpen hr=0x0 PASS
+CHECK s3 final Close hr=0x0 PASS
+FAILS=0

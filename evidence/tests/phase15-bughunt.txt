@@ -1,0 +1,101 @@
+Phase 15 bug hunt + fixes (EV-035) — 2026-12-12
+Input: 4 uploaded reports (commit 2677988): "Ai Handover Dplayx.md"
+(NEW-01..04 + open issues), dplayx-bug-analysis.md (EV-033/034 recap +
+R1..R7), dplayx-bug-report-1.md (same recap), dplayx-bug-report.md
+(F1..F18). Every item was checked against current source before acting;
+the reports themselves warn their code findings were not source-verified.
+
+FIXED:
+- NEW-01 (High): DirectPlayLobbyCreateA/W were DPERR_UNSUPPORTED stubs
+  that left *out untouched. Now: *out zeroed first, any provider GUID
+  (or NULL) accepted mirroring DirectPlayCreate, returns the same
+  singleton lobby as the class factory (lobby_addref_count+lobby_ptr).
+  Tests: lobby_create_returns_singleton_lobby,
+  lobby_create_null_out_is_invalidarg (dll crate).
+- NEW-03 / F7 (Medium): winetest harness dereferenced NULL object after
+  failed DirectPlayCreate (page fault, timeout, in oracle runs). Harness
+  now prints FAILS and exits 1 cleanly. Verified: oracle run exits 1
+  with FAILS=1, no crash (was timeout 124 + fault 0x0040152B).
+- F8 (Medium): harness Create check line now prints provider GUID
+  (provider=0x44eaa760 MODEM / 0x36e95ee0 TCPIP); variant logs differ.
+- F3 (Medium): HOST_GENERATION AtomicU64 replaces bool-only gating.
+  start_host captures gen=fetch_add+1, host_loop(sock, gen) serves only
+  while host_gen_current(gen, HOST_GENERATION); stop() bumps generation.
+  Test: host_generation_gates_worker_lifetime.
+- F2 targeted-send half (High): client targeted Send to a non-host
+  player was silently dropped (peers map holds only the host). New
+  targeted_route(): known peer wins, else fall back to discovered host
+  which relays (host_loop already forwards by recipient id). Host side
+  unchanged (host_addr None there). Test:
+  targeted_route_relays_via_host_for_unknown_peers.
+- F4 (Medium): sequential Close->Open queue leak verified already-safe
+  (reset() clears queue on Close) and pinned by a new test segment in
+  inbound_guard_and_receive_filters. Concurrent poll-drain race remains
+  documented residual (see Deferred).
+- F5 (Medium): structural test every_extern_slot_is_catch_ffi_wrapped
+  counts catch_ffi wrappers per file (session>=47, lib>=11, lobby>=4 =
+  62) so removing a wrapper fails CI. A true slot-level panic test is
+  not constructible (no reachable panic input; caller-callback panics
+  are nounwind) — documented in the test.
+- F9 (Low): alloc_id uses checked_add+expect (contained to
+  DPERR_EXCEPTION by slot wrappers) instead of silent u32 wrap to 0.
+- F6 (Medium): static CRT. .cargo/config.toml adds
+  target-feature=+crt-static for i686-pc-windows-msvc; CI gains a gate
+  step failing if VCRUNTIME140.dll appears in the DLL. Local xwin build:
+  imports now ADVAPI32/KERNEL32/WS2_32/synch/bcryptprimitives/ntdll
+  (VCRUNTIME140 + api-ms-win-crt gone), ordinals re-verified.
+- NEW-04/F14/F15 (bundle): debug zip regenerated with relative-path
+  SHA256SUMS.txt at bundle root, deduped/labeled logs (wine-*/ci-*),
+  fresh DLLs/harnesses from this pass. Details in the zip README.
+
+VERIFIED FALSE / NO CHANGE (claims checked against source):
+- NEW-02(1): Enumerate* DO null-check the callback (dll lib.rs
+  cb_ptr==0 -> DPERR_INVALIDPARAM). False claim.
+- NEW-02(3a): EnumerateA/W ARE catch_ffi-wrapped; DirectPlayEnumerate
+  delegates to A. False claim.
+- NEW-02(2): single TCP/IP provider in DirectPlayEnumerate* is the
+  documented archive-observed behavior (dll header); EnumConnections
+  (slot 35) is the 3-provider enumerator. Left as designed.
+- NEW-02(3b): Vec alloc failure aborting is generic Rust alloc-error
+  behavior, not a code path to fix here.
+
+DEFERRED (checked, deliberately not fixed — reasons):
+- F1 UDP source spoofing / per-session token: real residual risk, but a
+  DPX1 wire-format v2 change (JOIN_ACK token, per-packet token on
+  MSG/NAME_UPDATE/LEAVE, relay re-issue). Oracle DP4 UDP is likewise
+  unauthenticated; DPX1 is a Beta COMPATIBILITY-DECISION format. Needs
+  its own versioned pass with interop tests, not a drive-by.
+- F2 oversized half: Send still returns success with local loopback
+  delivery while remote routing drops >65507-byte payloads (documented
+  Beta limitation). Returning an error would contradict local delivery
+  semantics; proper fix is F12 fragmentation under the F1 v2 bump.
+- F10 SendChatMessage dwSize: harness (and sloppy real callers) pass
+  dwSize=0; oracle tolerance unknown. Rejecting <12 risks compat
+  breakage for a caller-contract read. Left.
+- F11 name collision after NUL truncation: names are IDs-keyed, stored
+  forms are consistently truncated at every entry point; no name-keyed
+  lookups exist. Non-issue in this codebase.
+- F12 MSG length/fragmentation: with F1 v2. F13 reproducible builds:
+  hygiene, skipped. F16/F17 oracle differential + Create* guards:
+  still blocked by environment (no runner image with System32
+  dplayx.dll / registered SPs). F18 Release==1: MO-02 oracle quirk,
+  keep. R4 single shared queue: per-endpoint routing redesign, deferred.
+
+Verification (executed 2026-12-12):
+- cargo fmt --all --check: clean
+- cargo test --workspace: exit 0 (com-runtime 19 passed incl. 3 new
+  EV-035 tests + F4 segment; dplayx 2 passed incl. lobby-create tests)
+- cargo clippy --workspace --all-targets: 0 warnings (host); xwin link
+  shows only lld-link LNK4099 PDB notes for libcmt (static CRT present)
+- cargo xwin build -p dplayx --release: exit 0; imports have NO
+  VCRUNTIME140/api-ms-win-crt; fix-export-ordinals + --check OK
+  (oracle order 1-11); PE32 i386; sha256
+  d4ce0e84f967d9c391f5eecc97722d4ec4d1e746980448ccf3d2204f06b8a211 (local xwin)
+- Wine smoke (rebuilt harness): MODEM 65 PASS FAILS=0 provider=0x44eaa760;
+  TCPIP variant 65 PASS FAILS=0 provider=0x36e95ee0; outputs differ
+- Wine nettest: discover BetaRoom, join id=2, ping/pong ok=true, exit 0
+- Oracle differential (fixed harness): LoadLibrary PASS, Create FAIL
+  0x887700fa, FAILS=1, clean exit 1 (no crash)
+- Real-Windows CI: see commit history after this file (workflow now
+  also gates VCRUNTIME140 absence)
+Classification: OBSERVED (host + Wine; real-Windows CI on push).

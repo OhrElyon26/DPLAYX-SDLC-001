@@ -1,0 +1,1081 @@
+//! Phase 11 UDP transport (Beta scope).
+//!
+//! Wire format "DPX1" (documented in evidence/interfaces/udp-protocol.md):
+//!   magic[4] | type u8 | payload
+//!   DISCOVER(1): app-guid[16]
+//!   ANNOUNCE(2): session-desc blob (80-byte DPSESSIONDESC2 + name)
+//!   JOIN(3):     u16 name-len LE + name bytes
+//!                [+ u16 pw-len LE + password bytes] (EV-041, optional)
+//!   JOIN_ACK(4): u32 assigned-player-id LE
+//!   MSG(5):      from u32 | to u32 | flags u32 | data
+//!   LEAVE(6):    u32 player-id LE
+//!
+//! This is the DPlayX Beta transport: host listens on UDP_PORT, clients
+//! discover via broadcast/loopback DISCOVER, join, and exchange MSG
+//! packets that enter the same local queue as loopback Sends. It is NOT
+//! claimed wire-compatible with Microsoft's runtime (no differential
+//! capture exists; see DOC-003). Port 47747 is a COMPATIBILITY-DECISION.
+
+use std::collections::HashMap;
+use std::net::{SocketAddr, UdpSocket};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::time::{Duration, Instant};
+
+use dplay_types::Guid;
+
+pub const UDP_PORT: u16 = 47747;
+/// Largest payload that fits one DPX1 MSG datagram (EV-046):
+/// MAX_PACKET minus header(5) + from/to/flags(12).
+pub(crate) const MAX_REMOTE_DATA: usize = 65507 - 17;
+const MAGIC: &[u8; 4] = b"DPX1";
+const T_DISCOVER: u8 = 1;
+const T_ANNOUNCE: u8 = 2;
+const T_JOIN: u8 = 3;
+const T_JOIN_ACK: u8 = 4;
+const T_MSG: u8 = 5;
+const T_LEAVE: u8 = 6;
+const T_NAME_UPDATE: u8 = 7;
+const MAX_PACKET: usize = 65507;
+
+#[derive(Debug, PartialEq)]
+pub enum Packet {
+    Discover {
+        app: [u8; 16],
+    },
+    Announce {
+        blob: Vec<u8>,
+    },
+    Join {
+        name: Vec<u8>,
+        password: Vec<u8>,
+    },
+    JoinAck {
+        id: u32,
+        roster: Vec<(u32, Vec<u8>)>,
+    },
+    NameUpdate {
+        id: u32,
+        name: Vec<u8>,
+    },
+    Msg {
+        from: u32,
+        to: u32,
+        flags: u32,
+        data: Vec<u8>,
+    },
+    Leave {
+        id: u32,
+    },
+}
+
+fn header(ty: u8) -> Vec<u8> {
+    let mut v = Vec::with_capacity(5);
+    v.extend_from_slice(MAGIC);
+    v.push(ty);
+    v
+}
+
+pub fn encode_discover(app: &Guid) -> Vec<u8> {
+    let mut v = header(T_DISCOVER);
+    v.extend_from_slice(&win32_abi::guid_bytes(app));
+    v
+}
+
+pub fn encode_announce(blob: &[u8]) -> Vec<u8> {
+    let mut v = header(T_ANNOUNCE);
+    v.extend_from_slice(blob);
+    v
+}
+
+/// Names/counts travel as u16 lengths on the wire. Cap instead of
+/// wrapping (`len() as u16` at 65536+ silently corrupted the packet:
+/// length field disagreed with the payload written). Hunt 2026-12-12.
+fn capped(bytes: &[u8]) -> &[u8] {
+    &bytes[..bytes.len().min(u16::MAX as usize)]
+}
+
+pub fn encode_join(name: &[u8]) -> Vec<u8> {
+    encode_join_pw(name, &[])
+}
+
+/// JOIN with session password (EV-041): appended u16 len + bytes
+/// after the name. Old-format packets (no trailing field) decode
+/// with an empty password, and old decoders ignore the trailing
+/// field — wire-compatible both ways; enforcement only bites when
+/// the host session has a password set.
+pub fn encode_join_pw(name: &[u8], password: &[u8]) -> Vec<u8> {
+    let mut v = header(T_JOIN);
+    let name = capped(name);
+    v.extend_from_slice(&(name.len() as u16).to_le_bytes());
+    v.extend_from_slice(name);
+    let password = capped(password);
+    v.extend_from_slice(&(password.len() as u16).to_le_bytes());
+    v.extend_from_slice(password);
+    v
+}
+
+/// Host-side password gate (EV-041): an empty session password
+/// means open session; otherwise the offered password must match.
+fn join_password_ok(expected: &[u8], offered: &[u8]) -> bool {
+    expected.is_empty() || expected == offered
+}
+
+pub fn encode_join_ack(id: u32, roster: &[(u32, &[u8])]) -> Vec<u8> {
+    let mut v = header(T_JOIN_ACK);
+    v.extend_from_slice(&id.to_le_bytes());
+    let count = roster.len().min(u16::MAX as usize);
+    v.extend_from_slice(&(count as u16).to_le_bytes());
+    for (pid, name) in roster.iter().take(count) {
+        let name = capped(name);
+        v.extend_from_slice(&pid.to_le_bytes());
+        v.extend_from_slice(&(name.len() as u16).to_le_bytes());
+        v.extend_from_slice(name);
+    }
+    v
+}
+
+pub fn encode_name_update(id: u32, name: &[u8]) -> Vec<u8> {
+    let mut v = header(T_NAME_UPDATE);
+    v.extend_from_slice(&id.to_le_bytes());
+    let name = capped(name);
+    v.extend_from_slice(&(name.len() as u16).to_le_bytes());
+    v.extend_from_slice(name);
+    v
+}
+
+pub fn encode_msg(from: u32, to: u32, flags: u32, data: &[u8]) -> Vec<u8> {
+    let mut v = header(T_MSG);
+    v.extend_from_slice(&from.to_le_bytes());
+    v.extend_from_slice(&to.to_le_bytes());
+    v.extend_from_slice(&flags.to_le_bytes());
+    v.extend_from_slice(data);
+    v
+}
+
+pub fn encode_leave(id: u32) -> Vec<u8> {
+    let mut v = header(T_LEAVE);
+    v.extend_from_slice(&id.to_le_bytes());
+    v
+}
+
+pub fn decode(bytes: &[u8]) -> Option<Packet> {
+    if bytes.len() < 5 || &bytes[0..4] != MAGIC {
+        return None;
+    }
+    let ty = bytes[4];
+    let p = &bytes[5..];
+    match ty {
+        T_DISCOVER => {
+            if p.len() != 16 {
+                return None;
+            }
+            let mut app = [0u8; 16];
+            app.copy_from_slice(p);
+            Some(Packet::Discover { app })
+        }
+        T_ANNOUNCE => Some(Packet::Announce { blob: p.to_vec() }),
+        T_JOIN => {
+            if p.len() < 2 {
+                return None;
+            }
+            let n = u16::from_le_bytes([p[0], p[1]]) as usize;
+            let end = 2usize.checked_add(n)?;
+            if p.len() < end {
+                return None;
+            }
+            // Optional trailing password (EV-041); absent in
+            // old-format packets.
+            let password = if p.len() >= end + 2 {
+                let plen = u16::from_le_bytes([p[end], p[end + 1]]) as usize;
+                let pend = end.checked_add(2)?.checked_add(plen)?;
+                if p.len() < pend {
+                    return None;
+                }
+                p[end + 2..pend].to_vec()
+            } else {
+                Vec::new()
+            };
+            Some(Packet::Join {
+                name: p[2..end].to_vec(),
+                password,
+            })
+        }
+        T_JOIN_ACK => {
+            if p.len() < 6 {
+                return None;
+            }
+            let id = u32::from_le_bytes([p[0], p[1], p[2], p[3]]);
+            let count = u16::from_le_bytes([p[4], p[5]]) as usize;
+            let mut roster = Vec::new();
+            let mut off = 6usize;
+            for _ in 0..count {
+                let hdr_end = off.checked_add(6)?;
+                if p.len() < hdr_end {
+                    return None;
+                }
+                let pid = u32::from_le_bytes([p[off], p[off + 1], p[off + 2], p[off + 3]]);
+                let nlen = u16::from_le_bytes([p[off + 4], p[off + 5]]) as usize;
+                off = hdr_end;
+                let end = off.checked_add(nlen)?;
+                if p.len() < end {
+                    return None;
+                }
+                roster.push((pid, p[off..end].to_vec()));
+                off = end;
+            }
+            Some(Packet::JoinAck { id, roster })
+        }
+        T_NAME_UPDATE => {
+            if p.len() < 6 {
+                return None;
+            }
+            let id = u32::from_le_bytes([p[0], p[1], p[2], p[3]]);
+            let n = u16::from_le_bytes([p[4], p[5]]) as usize;
+            let end = 6usize.checked_add(n)?;
+            if p.len() < end {
+                return None;
+            }
+            Some(Packet::NameUpdate {
+                id,
+                name: p[6..end].to_vec(),
+            })
+        }
+        T_MSG => {
+            if p.len() < 12 {
+                return None;
+            }
+            Some(Packet::Msg {
+                from: u32::from_le_bytes([p[0], p[1], p[2], p[3]]),
+                to: u32::from_le_bytes([p[4], p[5], p[6], p[7]]),
+                flags: u32::from_le_bytes([p[8], p[9], p[10], p[11]]),
+                data: p[12..].to_vec(),
+            })
+        }
+        T_LEAVE => {
+            if p.len() < 4 {
+                return None;
+            }
+            Some(Packet::Leave {
+                id: u32::from_le_bytes([p[0], p[1], p[2], p[3]]),
+            })
+        }
+        _ => None,
+    }
+}
+
+// ------------------------------------------------------------- state
+
+struct TransportInner {
+    socket: Option<UdpSocket>,
+    host_addr: Option<SocketAddr>,
+    peers: HashMap<u32, SocketAddr>,
+    join_password: Vec<u8>,
+}
+
+static TRANSPORT: OnceLock<Mutex<TransportInner>> = OnceLock::new();
+static HOST_RUNNING: AtomicBool = AtomicBool::new(false);
+/// Host-listener generation (EV-035, was a single bool). Bumped on
+/// stop and on each spawn; a worker only serves packets while its
+/// captured generation is current, so a worker left inside its
+/// 200 ms recv window across a rapid Close -> Open(CREATE) exits
+/// instead of coexisting with the new session's listener.
+static HOST_GENERATION: AtomicU64 = AtomicU64::new(0);
+
+fn host_gen_current(mine: u64, current: u64) -> bool {
+    mine == current
+}
+
+fn lock() -> MutexGuard<'static, TransportInner> {
+    TRANSPORT
+        .get_or_init(|| {
+            Mutex::new(TransportInner {
+                socket: None,
+                host_addr: None,
+                peers: HashMap::new(),
+                join_password: Vec::new(),
+            })
+        })
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+}
+
+/// Player ID registered for a sender address, if any. Host-side
+/// MSG/NAME_UPDATE must act on this — never on the packet's claimed
+/// `from`/`id` field: any UDP sender could otherwise spoof the host
+/// (id 1) or inject messages without ever JOINing. Hunt 2026-12-12
+/// (same sender-address pattern as the LEAVE fix, bug 3.2).
+fn resolve_sender(peers: &HashMap<u32, SocketAddr>, addr: SocketAddr) -> Option<u32> {
+    peers.iter().find(|(_, a)| **a == addr).map(|(id, _)| *id)
+}
+
+/// A DISCOVER asks for a specific application GUID (all-zero = any).
+/// The host only ANNOUNCEs when the request is wildcard or matches
+/// its own application GUID — otherwise a session desc leaks to
+/// unrelated applications (the client-side filter alone was the only
+/// barrier). Hunt 2026-12-12.
+fn discover_matches(app: &[u8; 16], session_app: &Guid) -> bool {
+    *app == [0u8; 16] || *app == win32_abi::guid_bytes(session_app)
+}
+
+/// An ANNOUNCE blob is handed to the EnumSessions callback as a
+/// DPSESSIONDESC2 (80 bytes) plus a NUL-terminated session_name at
+/// offset 80. A shorter blob, or a name with no NUL inside the blob,
+/// makes the callback read past our allocation. Any LAN sender can
+/// emit such a datagram, so discovery drops it here (EV-034).
+fn valid_announce_blob(blob: &[u8]) -> bool {
+    blob.len() >= 81 && blob[80..].contains(&0)
+}
+
+/// Client-side source gate: only the discovered host may feed the
+/// inbound queue. No discovered host means no trusted source at all
+/// (EV-034; previously the None case accepted any sender).
+fn source_allowed(src: SocketAddr, expected_host: Option<SocketAddr>) -> bool {
+    matches!(expected_host, Some(host) if host == src)
+}
+
+/// Encode a MSG for the wire, or None when it cannot fit one maximum
+/// datagram. Oversized payloads are dropped rather than sent: the
+/// OS/recv buffer would truncate the datagram and the peer would
+/// decode a silently shortened message (MSG carries no length
+/// field). Local loopback delivery is unaffected (EV-034).
+fn msg_packet(from: u32, to: u32, flags: u32, data: &[u8]) -> Option<Vec<u8>> {
+    let packet = encode_msg(from, to, flags, data);
+    (packet.len() <= MAX_PACKET).then_some(packet)
+}
+
+/// Start the host listener (Open CREATE). Returns false if already
+/// running or bind fails (caller proceeds local-only, documented).
+pub fn start_host() -> bool {
+    if HOST_RUNNING.swap(true, Ordering::SeqCst) {
+        return true;
+    }
+    // Retry briefly: a previous listener thread may still be releasing
+    // the port after Close (stop is asynchronous, EV-030).
+    let mut sock = None;
+    for _ in 0..10 {
+        match UdpSocket::bind(("0.0.0.0", UDP_PORT)) {
+            Ok(s) => {
+                sock = Some(s);
+                break;
+            }
+            Err(_) => std::thread::sleep(Duration::from_millis(100)),
+        }
+    }
+    let Some(sock) = sock else {
+        HOST_RUNNING.store(false, Ordering::SeqCst);
+        return false;
+    };
+    let _ = sock.set_read_timeout(Some(Duration::from_millis(200)));
+    let thread_sock = match sock.try_clone() {
+        Ok(c) => c,
+        Err(_) => {
+            HOST_RUNNING.store(false, Ordering::SeqCst);
+            return false;
+        }
+    };
+    {
+        let mut g = lock();
+        g.socket = Some(sock);
+    }
+    let my_gen = HOST_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+    std::thread::spawn(move || {
+        host_loop(thread_sock, my_gen);
+    });
+    true
+}
+
+fn host_loop(sock: UdpSocket, my_gen: u64) {
+    let mut buf = vec![0u8; MAX_PACKET];
+    while host_gen_current(my_gen, HOST_GENERATION.load(Ordering::SeqCst)) {
+        let (n, addr) = match sock.recv_from(&mut buf) {
+            Ok(v) => v,
+            Err(_) => continue,
+        };
+        let Some(packet) = decode(&buf[..n]) else {
+            continue;
+        };
+        match packet {
+            Packet::Discover { app }
+                if discover_matches(&app, &super::session::application_guid()) =>
+            {
+                if let Some(blob) = super::session::current_desc_blob() {
+                    let _ = sock.send_to(&encode_announce(&blob), addr);
+                }
+            }
+            Packet::Join { name, password } => {
+                // Password gate (EV-041): a password-protected
+                // session drops JOINs with a wrong/missing password
+                // (no player, no ACK). Checked before the re-JOIN
+                // peer lookup so a forged packet cannot disturb an
+                // existing peer either.
+                if !join_password_ok(&super::session::session_password(), &password) {
+                    continue;
+                }
+                // Re-JOIN from the same address reuses its player ID
+                // instead of leaking a fresh player per retry (EV-030).
+                let existing = lock()
+                    .peers
+                    .iter()
+                    .find(|(_, a)| **a == addr)
+                    .map(|(id, _)| *id);
+                let id = match existing {
+                    Some(id) => id,
+                    None => {
+                        let pname = String::from_utf8_lossy(&name).into_owned();
+                        let id = super::session::add_remote_player(pname);
+                        if id != 0 {
+                            lock().peers.insert(id, addr);
+                        }
+                        id
+                    }
+                };
+                if id != 0 {
+                    // Roster includes host + all peers (bug 1.2 fix).
+                    let roster: Vec<(u32, Vec<u8>)> = super::session::player_roster()
+                        .into_iter()
+                        .map(|(pid, n)| (pid, n.into_bytes()))
+                        .collect();
+                    let refs: Vec<(u32, &[u8])> =
+                        roster.iter().map(|(pid, n)| (*pid, n.as_slice())).collect();
+                    let _ = sock.send_to(&encode_join_ack(id, &refs), addr);
+                }
+            }
+            Packet::Msg {
+                from: _claimed_from,
+                to,
+                flags,
+                data,
+            } => {
+                // Sender-address resolution (hunt 2026-12-12): a MSG
+                // from an address that never JOINed is dropped, and
+                // the queued/relayed `from` is the registered ID for
+                // that address — never the packet's claimed field.
+                let sender = {
+                    let g = lock();
+                    resolve_sender(&g.peers, addr)
+                };
+                if let Some(from) = sender {
+                    super::session::enqueue_inbound(from, to, flags, data.clone());
+                    // Relay to other peers (bug 1.1 fix): broadcast (to==0)
+                    // goes to every peer except the sender; a targeted
+                    // message goes only to its recipient peer.
+                    let packet = encode_msg(from, to, flags, &data);
+                    let targets: Vec<SocketAddr> = lock()
+                        .peers
+                        .iter()
+                        .filter(|(pid, a)| **a != addr && (to == 0 || **pid == to))
+                        .map(|(_, a)| *a)
+                        .collect();
+                    for t in targets {
+                        let _ = sock.send_to(&packet, t);
+                    }
+                }
+            }
+            Packet::NameUpdate {
+                id: _claimed_id,
+                name,
+            } => {
+                // Same sender resolution: only a JOINed peer may rename
+                // itself; a forged packet id (e.g. host id 1) from any
+                // other address is ignored.
+                let sender = {
+                    let g = lock();
+                    resolve_sender(&g.peers, addr)
+                };
+                if let Some(pid) = sender {
+                    super::session::rename_player(pid, String::from_utf8_lossy(&name).into_owned());
+                }
+            }
+            Packet::Leave { id: _claimed_id } => {
+                // Sender-address resolution only (EV-034): the claimed
+                // packet id is never acted on. Previously an unjoined
+                // sender fell back to its claimed id, so any LAN sender
+                // could evict any player (including host id 1) with one
+                // forged LEAVE. A peer can only remove itself; an
+                // unjoined sender removes nobody (bug 3.2 pattern,
+                // completed for the by_addr==None case).
+                let target = {
+                    let g = lock();
+                    resolve_sender(&g.peers, addr)
+                };
+                if let Some(target) = target {
+                    super::session::remove_player(target);
+                    lock().peers.remove(&target);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Forget a peer address mapping (DestroyPlayer, EV-039): without
+/// this, packets from the destroyed player's address keep resolving
+/// to the dead id (phantom sender) and a re-JOIN resurrects it.
+pub fn forget_peer(id: u32) {
+    lock().peers.remove(&id);
+}
+
+/// Record the password from the joining session desc (EV-041);
+/// sent with the next JOIN. Cleared by stop().
+pub fn set_join_password(password: &[u8]) {
+    lock().join_password = password.to_vec();
+}
+
+/// True when a transport socket exists (hosting or joined) and
+/// outbound payloads actually traverse the wire (EV-046/047).
+pub fn transport_active() -> bool {
+    lock().socket.is_some()
+}
+
+#[cfg(test)]
+pub(crate) fn test_set_socket(sock: std::net::UdpSocket) {
+    lock().socket = Some(sock);
+}
+
+#[cfg(test)]
+pub(crate) fn test_insert_peer(id: u32, addr: std::net::SocketAddr) {
+    lock().peers.insert(id, addr);
+}
+
+#[cfg(test)]
+pub(crate) fn test_has_peer(id: u32) -> bool {
+    lock().peers.contains_key(&id)
+}
+
+/// Stop host listener and drop client socket state (Close).
+pub fn stop() {
+    HOST_RUNNING.store(false, Ordering::SeqCst);
+    // Invalidate any live host worker (EV-035): it exits at its next
+    // loop check instead of serving the next session's socket.
+    HOST_GENERATION.fetch_add(1, Ordering::SeqCst);
+    // Notify the host we left (bugs 1.8/2.4 fix) before dropping state.
+    let leave_id = super::session::leave_id();
+    let mut g = lock();
+    match (leave_id, g.socket.as_ref(), g.host_addr) {
+        (id, Some(sock), Some(host)) if id != 0 => {
+            let _ = sock.send_to(&encode_leave(id), host);
+        }
+        _ => {}
+    }
+    g.socket = None;
+    g.host_addr = None;
+    g.peers.clear();
+    g.join_password.clear();
+}
+
+/// Client join (Open JOIN): send JOIN to discovered host, await ACK.
+/// Returns false when no host was discovered or no ACK arrives.
+pub fn join_host() -> bool {
+    let (host_addr, sock_clone, join_pw) = {
+        let mut g = lock();
+        let Some(host) = g.host_addr else {
+            return false;
+        };
+        if g.socket.is_none() {
+            match UdpSocket::bind(("0.0.0.0", 0)) {
+                Ok(s) => {
+                    let _ = s.set_read_timeout(Some(Duration::from_millis(250)));
+                    g.socket = Some(s);
+                }
+                Err(_) => return false,
+            }
+        }
+        let clone = g.socket.as_ref().unwrap().try_clone().ok();
+        (host, clone, g.join_password.clone())
+    };
+    let Some(sock) = sock_clone else { return false };
+    if sock
+        .send_to(&encode_join_pw(b"Guest", &join_pw), host_addr)
+        .is_err()
+    {
+        return false;
+    }
+    let deadline = Instant::now() + Duration::from_secs(3);
+    let mut buf = vec![0u8; MAX_PACKET];
+    while Instant::now() < deadline {
+        match sock.recv_from(&mut buf) {
+            Ok((n, src)) => {
+                // Only the discovered host may ACK our JOIN; a forged
+                // JOIN_ACK from any other sender is ignored (hunt
+                // 2026-12-12, same source check as poll_inbound).
+                if src != host_addr {
+                    continue;
+                }
+                if let Some(Packet::JoinAck { id: ack_id, roster }) = decode(&buf[..n]) {
+                    // Learn host (+ existing peers) names/IDs (bug 1.2).
+                    // Skip our own roster entry: CreatePlayer allocates
+                    // that same ID locally next, then announces its name.
+                    for (pid, pname) in roster {
+                        if pid == ack_id {
+                            continue;
+                        }
+                        super::session::insert_player_with_id(
+                            pid,
+                            String::from_utf8_lossy(&pname).into_owned(),
+                        );
+                    }
+                    lock().peers.insert(1, host_addr);
+                    return true;
+                }
+            }
+            Err(_) => continue,
+        }
+    }
+    false
+}
+
+/// Broadcast discovery; returns (addr, desc-blob) responders and records
+/// the first responder as the join target.
+pub fn discover(timeout_ms: u32, app_filter: Option<Guid>) -> Vec<(SocketAddr, Vec<u8>)> {
+    let budget = if timeout_ms == 0 {
+        2000
+    } else {
+        timeout_ms.clamp(500, 10_000)
+    };
+    let sock = match UdpSocket::bind(("0.0.0.0", 0)) {
+        Ok(s) => s,
+        Err(_) => return Vec::new(),
+    };
+    let _ = sock.set_broadcast(true);
+    let _ = sock.set_read_timeout(Some(Duration::from_millis(100)));
+    let packet = encode_discover(&app_filter.unwrap_or(Guid::ZERO));
+    let _ = sock.send_to(&packet, ("255.255.255.255", UDP_PORT));
+    let _ = sock.send_to(&packet, ("127.0.0.1", UDP_PORT));
+    let deadline = Instant::now() + Duration::from_millis(u64::from(budget));
+    let mut out: Vec<(SocketAddr, Vec<u8>)> = Vec::new();
+    let mut buf = vec![0u8; MAX_PACKET];
+    while Instant::now() < deadline {
+        let Ok((n, addr)) = sock.recv_from(&mut buf) else {
+            continue;
+        };
+        let Some(Packet::Announce { blob }) = decode(&buf[..n]) else {
+            continue;
+        };
+        // Reject malformed blobs before they can reach the callback
+        // as a DPSESSIONDESC2 + C-string (EV-034).
+        if !valid_announce_blob(&blob) {
+            continue;
+        }
+        if let Some(app) = app_filter {
+            // guid_application lives at byte offset 24 in DPSESSIONDESC2.
+            if blob.len() < 40 || blob[24..40] != win32_abi::guid_bytes(&app) {
+                continue;
+            }
+        }
+        if out.iter().any(|(a, _)| *a == addr) {
+            continue;
+        }
+        out.push((addr, blob));
+    }
+    if let Some((first, _)) = out.first() {
+        lock().host_addr = Some(*first);
+    }
+    out
+}
+
+/// Targeted-route decision (EV-035): a known peer address wins;
+/// otherwise fall back to the discovered host, which relays MSG to
+/// the final recipient (host_loop). A joined client only knows the
+/// host's address (roster carries ids/names, no addresses), so
+/// client -> non-host targeted sends previously dropped silently.
+/// The host endpoint has no host_addr, so host-side routing is
+/// unchanged (unknown ids still drop there).
+fn targeted_route(
+    to: u32,
+    peers: &HashMap<u32, SocketAddr>,
+    host_addr: Option<SocketAddr>,
+) -> Option<SocketAddr> {
+    peers.get(&to).copied().or(host_addr)
+}
+
+/// Route an outbound message to remote peers (host side: peers map;
+/// client side: host player 1, or the host as relay for other
+/// players). No-op when transport is inactive.
+pub fn route_outbound(from: u32, to: u32, flags: u32, data: &[u8]) {
+    // Oversized payloads cannot fit one datagram: drop (EV-034)
+    // instead of letting the OS truncate into a corrupt message.
+    let Some(packet) = msg_packet(from, to, flags, data) else {
+        return;
+    };
+    let g = lock();
+    let Some(sock) = g.socket.as_ref() else {
+        return;
+    };
+    if to == 0 {
+        for addr in g.peers.values() {
+            let _ = sock.send_to(&packet, *addr);
+        }
+    } else if let Some(addr) = targeted_route(to, &g.peers, g.host_addr) {
+        let _ = sock.send_to(&packet, addr);
+    }
+}
+
+/// Tell the host this endpoint's real player name (bug 3.1 fix).
+pub fn announce_name(id: u32, name: &str) {
+    let packet = encode_name_update(id, name.as_bytes());
+    let g = lock();
+    if let (Some(sock), Some(host)) = (g.socket.as_ref(), g.host_addr) {
+        let _ = sock.send_to(&packet, host);
+    }
+}
+
+/// Drain pending client-side packets into the local inbound queue.
+pub fn poll_inbound() {
+    let mut pending: Vec<(u32, u32, u32, Vec<u8>)> = Vec::new();
+    {
+        let g = lock();
+        let Some(sock) = g.socket.as_ref() else {
+            return;
+        };
+        if HOST_RUNNING.load(Ordering::SeqCst) {
+            return; // host thread owns receiving
+        }
+        let _ = sock.set_read_timeout(Some(Duration::from_millis(1)));
+        let expected_host = g.host_addr;
+        let mut buf = vec![0u8; MAX_PACKET];
+        for _ in 0..64 {
+            match sock.recv_from(&mut buf) {
+                Ok((n, src)) => {
+                    // Only packets from the discovered host enter the
+                    // queue; with no discovered host there is no
+                    // trusted source (EV-034).
+                    if !source_allowed(src, expected_host) {
+                        continue;
+                    }
+                    if let Some(Packet::Msg {
+                        from,
+                        to,
+                        flags,
+                        data,
+                    }) = decode(&buf[..n])
+                    {
+                        pending.push((from, to, flags, data));
+                    }
+                }
+                Err(_) => break,
+            }
+        }
+    }
+    for (from, to, flags, data) in pending {
+        super::session::enqueue_inbound(from, to, flags, data);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn codec_roundtrips() {
+        let m = encode_msg(2, 1, 0, b"hello");
+        assert_eq!(
+            decode(&m),
+            Some(Packet::Msg {
+                from: 2,
+                to: 1,
+                flags: 0,
+                data: b"hello".to_vec()
+            })
+        );
+        let j = encode_join(b"Guest");
+        assert_eq!(
+            decode(&j),
+            Some(Packet::Join {
+                name: b"Guest".to_vec(),
+                password: Vec::new()
+            })
+        );
+        let a = encode_join_ack(7, &[(1, b"Host".as_slice()), (7, b"Guest".as_slice())]);
+        assert_eq!(
+            decode(&a),
+            Some(Packet::JoinAck {
+                id: 7,
+                roster: vec![(1, b"Host".to_vec()), (7, b"Guest".to_vec())]
+            })
+        );
+        let nu = encode_name_update(7, b"RealName");
+        assert_eq!(
+            decode(&nu),
+            Some(Packet::NameUpdate {
+                id: 7,
+                name: b"RealName".to_vec()
+            })
+        );
+        // Truncated roster entry is rejected, not partially applied.
+        let mut bad = encode_join_ack(7, &[(1, b"Host".as_slice())]);
+        bad.truncate(bad.len() - 2);
+        assert_eq!(decode(&bad), None);
+        let d = encode_discover(&Guid::ZERO);
+        assert!(matches!(decode(&d), Some(Packet::Discover { .. })));
+    }
+
+    #[test]
+    fn join_password_wire_and_gate() {
+        // EV-041: password rides as trailing u16-len field; old
+        // packets (no trailing field) decode with empty password.
+        match decode(&encode_join_pw(b"Guest", b"s3cret")) {
+            Some(Packet::Join { name, password }) => {
+                assert_eq!(name, b"Guest");
+                assert_eq!(password, b"s3cret");
+            }
+            other => panic!("expected Join+pw, got {other:?}"),
+        }
+        // Old-format packet: header + name only.
+        let mut old = header(T_JOIN);
+        old.extend_from_slice(&5u16.to_le_bytes());
+        old.extend_from_slice(b"Guest");
+        match decode(&old) {
+            Some(Packet::Join { name, password }) => {
+                assert_eq!(name, b"Guest");
+                assert!(password.is_empty());
+            }
+            other => panic!("expected old Join, got {other:?}"),
+        }
+        // Truncated password field is rejected.
+        let mut trunc = encode_join_pw(b"Guest", b"s3cret");
+        trunc.truncate(trunc.len() - 2);
+        assert_eq!(decode(&trunc), None);
+        // Gate: empty expected = open; otherwise exact match.
+        assert!(join_password_ok(b"", b""));
+        assert!(join_password_ok(b"", b"anything"));
+        assert!(join_password_ok(b"s3cret", b"s3cret"));
+        assert!(!join_password_ok(b"s3cret", b"wrong"));
+        assert!(!join_password_ok(b"s3cret", b""));
+    }
+
+    #[test]
+    fn codec_caps_oversized_names_instead_of_wrapping_u16() {
+        // Hunt 2026-12-12: name.len() as u16 wrapped at 65536, so the
+        // length field disagreed with the payload actually written.
+        let big = vec![b'A'; 70_000];
+        match decode(&encode_join(&big)) {
+            Some(Packet::Join { name, .. }) => {
+                assert_eq!(name.len(), u16::MAX as usize);
+                assert!(name.iter().all(|b| *b == b'A'));
+            }
+            other => panic!("expected capped Join, got {other:?}"),
+        }
+        match decode(&encode_name_update(7, &big)) {
+            Some(Packet::NameUpdate { id, name }) => {
+                assert_eq!(id, 7);
+                assert_eq!(name.len(), u16::MAX as usize);
+            }
+            other => panic!("expected capped NameUpdate, got {other:?}"),
+        }
+        match decode(&encode_join_ack(7, &[(1, big.as_slice())])) {
+            Some(Packet::JoinAck { id, roster }) => {
+                assert_eq!(id, 7);
+                assert_eq!(roster.len(), 1);
+                assert_eq!(roster[0].1.len(), u16::MAX as usize);
+            }
+            other => panic!("expected capped JoinAck, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn sender_resolution_uses_registered_peer_not_claimed_id() {
+        // Hunt 2026-12-12: host MSG/NAME_UPDATE acted on the claimed
+        // packet id from any sender. Resolution must come from the
+        // JOIN-registered address mapping only.
+        use std::net::SocketAddr;
+        let peer: SocketAddr = "127.0.0.1:50001".parse().unwrap();
+        let other: SocketAddr = "127.0.0.1:50002".parse().unwrap();
+        let peers: HashMap<u32, SocketAddr> = HashMap::from([(2, peer)]);
+        assert_eq!(resolve_sender(&peers, peer), Some(2));
+        assert_eq!(resolve_sender(&peers, other), None);
+        assert_eq!(resolve_sender(&HashMap::new(), peer), None);
+    }
+
+    #[test]
+    fn discover_matches_wildcard_and_exact_app_only() {
+        // Hunt 2026-12-12: host ANNOUNCE done for any DISCOVER.
+        let app = Guid::new(
+            0x1234_5678,
+            0x9abc,
+            0xdef0,
+            [0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88],
+        );
+        let mine = win32_abi::guid_bytes(&app);
+        assert!(discover_matches(&[0u8; 16], &app)); // wildcard
+        assert!(discover_matches(&mine, &app)); // exact match
+        assert!(!discover_matches(&mine, &Guid::ZERO)); // different app
+        assert!(discover_matches(&[0u8; 16], &Guid::ZERO)); // both wildcard
+    }
+
+    #[test]
+    fn announce_blob_validation_requires_desc_and_nul_name() {
+        // Hunt 2026-12-12 (EV-034): short / unterminated ANNOUNCE
+        // blobs reached the EnumSessions callback as DPSESSIONDESC2
+        // + C-string, reading past the allocation.
+        assert!(!valid_announce_blob(&[]));
+        assert!(!valid_announce_blob(&[0u8; 79]));
+        assert!(!valid_announce_blob(&[0u8; 80])); // desc only, no name NUL
+        let mut no_nul = vec![0u8; 80];
+        no_nul.extend_from_slice(b"Room");
+        assert!(!valid_announce_blob(&no_nul));
+        assert!(valid_announce_blob(&[0u8; 81])); // empty name: lone NUL
+        let mut good = vec![0u8; 80];
+        good.extend_from_slice(b"Room\0");
+        assert!(valid_announce_blob(&good));
+    }
+
+    #[test]
+    fn client_source_gate_accepts_only_discovered_host() {
+        // Hunt 2026-12-12 (EV-034): with no discovered host, any
+        // sender fed the client inbound queue.
+        use std::net::SocketAddr;
+        let host: SocketAddr = "127.0.0.1:47747".parse().unwrap();
+        let other: SocketAddr = "127.0.0.1:50002".parse().unwrap();
+        assert!(source_allowed(host, Some(host)));
+        assert!(!source_allowed(other, Some(host)));
+        assert!(!source_allowed(host, None));
+        assert!(!source_allowed(other, None));
+    }
+
+    #[test]
+    fn leave_from_unjoined_sender_targets_nobody() {
+        // Hunt 2026-12-12 (EV-034): forged LEAVE acted on the claimed
+        // packet id when the sender had never JOINed (by_addr fallback),
+        // evicting arbitrary players including host id 1.
+        use std::net::SocketAddr;
+        let peer: SocketAddr = "127.0.0.1:50001".parse().unwrap();
+        let stranger: SocketAddr = "127.0.0.1:50009".parse().unwrap();
+        let peers: HashMap<u32, SocketAddr> = HashMap::from([(1, host_loopback()), (2, peer)]);
+        fn host_loopback() -> SocketAddr {
+            "127.0.0.1:47747".parse().unwrap()
+        }
+        // The LEAVE handler resolves via the sender address only.
+        assert_eq!(resolve_sender(&peers, peer), Some(2));
+        assert_eq!(resolve_sender(&peers, stranger), None);
+    }
+
+    #[test]
+    fn msg_packet_drops_oversized_payloads() {
+        // Hunt 2026-12-12 (EV-034): a >MAX_PACKET MSG was sent anyway;
+        // the peer then decoded an OS-truncated datagram as if whole.
+        let fits = vec![b'x'; MAX_PACKET - 17];
+        assert!(msg_packet(1, 2, 0, &fits).is_some());
+        let too_big = vec![b'x'; MAX_PACKET];
+        assert!(msg_packet(1, 2, 0, &too_big).is_none());
+        let small = msg_packet(1, 2, 0, b"hi").unwrap();
+        assert!(matches!(
+            decode(&small),
+            Some(Packet::Msg { ref data, .. }) if data == b"hi"
+        ));
+    }
+
+    #[test]
+    fn host_generation_gates_worker_lifetime() {
+        // EV-035 (F3): a worker serves only while its generation is
+        // current; stop()/respawn bumps the generation and the old
+        // worker exits instead of coexisting with the new listener.
+        assert!(host_gen_current(7, 7));
+        assert!(!host_gen_current(7, 8));
+        assert!(!host_gen_current(7, 0));
+    }
+
+    #[test]
+    fn targeted_route_relays_via_host_for_unknown_peers() {
+        // EV-035 (F2): joined clients know only the host address;
+        // targeted sends to other clients fall back to the host,
+        // which relays. Host endpoint (no host_addr) still drops
+        // unknown ids.
+        use std::net::SocketAddr;
+        let host: SocketAddr = "127.0.0.1:47747".parse().unwrap();
+        let peer2: SocketAddr = "127.0.0.1:50001".parse().unwrap();
+        let peers: HashMap<u32, SocketAddr> = HashMap::from([(1, host), (2, peer2)]);
+        assert_eq!(targeted_route(2, &peers, Some(host)), Some(peer2));
+        assert_eq!(targeted_route(1, &peers, Some(host)), Some(host));
+        assert_eq!(targeted_route(9, &peers, Some(host)), Some(host)); // relay
+        assert_eq!(targeted_route(9, &peers, None), None); // host side
+        assert_eq!(targeted_route(9, &HashMap::new(), None), None);
+    }
+
+    #[test]
+    fn decode_never_panics_on_any_truncation() {
+        // EV-036: every truncation of every packet type must be
+        // handled (Some or None) without panicking — decode is the
+        // first thing remote bytes touch.
+        let packets = [
+            encode_discover(&Guid::ZERO),
+            encode_announce(&[7u8; 90]),
+            encode_join(b"Guest"),
+            encode_join_ack(7, &[(1, b"Host".as_slice()), (7, b"Guest".as_slice())]),
+            encode_name_update(7, b"RealName"),
+            encode_msg(2, 1, 3, b"hello world"),
+            encode_leave(2),
+        ];
+        for p in &packets {
+            for cut in 0..=p.len() {
+                let _ = decode(&p[..cut]); // must not panic
+            }
+            // Single-byte corruption sweep on the header bytes too.
+            for i in 0..p.len().min(12) {
+                let mut m = p.clone();
+                m[i] ^= 0xFF;
+                let _ = decode(&m); // must not panic
+            }
+        }
+    }
+
+    #[test]
+    fn decode_survives_deterministic_mutation_fuzz() {
+        // EV-037 (REQ-SEC-005): seeded xorshift mutation fuzz over
+        // decode — random buffers and bit-flipped valid packets must
+        // never panic. Deterministic (fixed seed), runs in CI.
+        let mut state: u64 = 0x9E37_79B9_7F4A_7C15;
+        let mut next = move || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        };
+        let seeds: Vec<Vec<u8>> = vec![
+            encode_discover(&Guid::ZERO),
+            encode_announce(&[1u8; 100]),
+            encode_join(b"Guest"),
+            encode_join_ack(7, &[(1, b"Host".as_slice()), (7, b"Guest".as_slice())]),
+            encode_name_update(7, b"RealName"),
+            encode_msg(2, 1, 0, b"payload"),
+            encode_leave(2),
+        ];
+        for _ in 0..20_000 {
+            let mut buf = seeds[(next() as usize) % seeds.len()].clone();
+            // Random mutations: flips, inserts (via extend), truncations.
+            let flips = 1 + (next() % 4) as usize;
+            for _ in 0..flips {
+                if buf.is_empty() {
+                    break;
+                }
+                let i = (next() as usize) % buf.len();
+                buf[i] ^= (next() % 256) as u8;
+            }
+            if next() % 3 == 0 && buf.len() > 1 {
+                let cut = (next() as usize) % buf.len();
+                buf.truncate(cut);
+            }
+            let _ = decode(&buf); // must not panic
+        }
+        // Pure random garbage with valid magic (reaches deep paths).
+        for _ in 0..5_000 {
+            let len = (next() % 64) as usize;
+            let mut buf = vec![0u8; 5 + len];
+            buf[..4].copy_from_slice(b"DPX1");
+            buf[4] = (next() % 8) as u8;
+            for b in &mut buf[5..] {
+                *b = next() as u8;
+            }
+            let _ = decode(&buf); // must not panic
+        }
+    }
+
+    #[test]
+    fn codec_rejects_garbage() {
+        assert_eq!(decode(b"XXXX\x01"), None);
+        assert_eq!(decode(b"DPX1\x63"), None);
+        assert_eq!(decode(b"DP"), None);
+        let trunc = &encode_msg(1, 2, 3, b"data")[..8];
+        assert_eq!(decode(trunc), None);
+    }
+}

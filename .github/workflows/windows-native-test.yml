@@ -1,0 +1,129 @@
+name: Windows native test (real Windows)
+
+# Runs the Beta verification suite on a genuine Microsoft Windows
+# runner (windows-latest): native MSVC build of dplayx.dll, export
+# ordinal verification, the Wine smoke harness executed natively on
+# Windows, and an informational differential run against Microsoft's
+# own C:\Windows\System32\dplayx.dll. This is the Windows-referee
+# evidence path for DEC-006 (Wine results remain non-referee).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  windows-native:
+    runs-on: windows-latest
+    steps:
+      # This repository uses SHA-256 object format (64-hex object IDs).
+      # actions/checkout inits a default SHA-1 repo, which the server
+      # rejects ("mismatched algorithms: client sha1; server sha256"),
+      # so clone directly; git negotiates the server format on clone.
+      - name: Clone repository (SHA-256 object format)
+        shell: bash
+        run: git clone --depth 1 --branch main "https://github.com/${{ github.repository }}.git" .
+
+      - name: Show toolchain
+        shell: bash
+        run: |
+          rustc --version
+          cargo --version
+
+      - name: Unit tests (native x86_64)
+        shell: bash
+        run: cargo test --workspace
+
+      - name: Build dplayx.dll (native MSVC, i686-pc-windows-msvc)
+        shell: bash
+        run: cargo build -p dplayx --release --target i686-pc-windows-msvc
+
+      - name: Apply oracle export ordinals and verify order
+        shell: bash
+        run: |
+          rustc --edition 2024 -O scripts/build/fix-export-ordinals.rs -o fix-export-ordinals.exe
+          ./fix-export-ordinals.exe target/i686-pc-windows-msvc/release/dplayx.dll
+          ./fix-export-ordinals.exe --check target/i686-pc-windows-msvc/release/dplayx.dll
+
+      - name: Verify static CRT (no VCRUNTIME140 import)
+        shell: bash
+        run: |
+          if grep -a -q 'VCRUNTIME140.dll' target/i686-pc-windows-msvc/release/dplayx.dll; then
+            echo CRT_DYNAMIC_FOUND_VCRUNTIME140
+            exit 1
+          fi
+          echo CRT_STATIC_OK
+
+      - name: Build smoke harness
+        shell: bash
+        run: rustc --edition 2024 -O --target i686-pc-windows-msvc evidence/tests/winetest-main.rs -o winetest.exe
+
+      - name: Smoke test OUR dll on real Windows
+        shell: bash
+        run: |
+          set -o pipefail
+          ./winetest.exe "$PWD/target/i686-pc-windows-msvc/release/dplayx.dll" | tee smoke-ours.txt
+          grep -q '^FAILS=0' smoke-ours.txt && echo SMOKE_OURS_PASS || (echo SMOKE_OURS_FAIL; exit 1)
+
+      - name: Differential vs Microsoft dplayx.dll (informational)
+        continue-on-error: true
+        shell: bash
+        run: |
+          ./winetest.exe "C:\\Windows\\System32\\dplayx.dll" | tee smoke-oracle.txt || true
+          echo "oracle run done (informational, see artifact)"
+
+      - name: Two-process networking test on real Windows
+        shell: bash
+        run: |
+          rustc --edition 2024 -O --target i686-pc-windows-msvc evidence/tests/nettest-main.rs -o nettest.exe
+          ./nettest.exe host "$PWD/target/i686-pc-windows-msvc/release/dplayx.dll" > net-host.txt 2>&1 &
+          HOSTPID=$!
+          sleep 6
+          ./nettest.exe client "$PWD/target/i686-pc-windows-msvc/release/dplayx.dll" | tee net-client.txt
+          wait $HOSTPID; echo "host exit=$?"
+          cat net-host.txt
+          grep -q 'CLIENT_DONE ok=true' net-client.txt && grep -q 'HOST_DONE ok=true' net-host.txt && echo NETTEST_PASS || (echo NETTEST_FAIL; exit 1)
+
+      - name: COM registration lifecycle (+ activation diagnostic)
+        shell: bash
+        run: |
+          set +e
+          DLL_ABS="$PWD/target/i686-pc-windows-msvc/release/dplayx.dll"
+          rustc --edition 2024 -O --target i686-pc-windows-msvc evidence/tests/regtest-main.rs -o regtest.exe
+          rustc --edition 2024 -O --target i686-pc-windows-msvc evidence/tests/comtest-main.rs -o comtest.exe
+          # Per-user registration lifecycle (HKCU) — required to pass.
+          timeout 60 ./regtest.exe "$DLL_ABS" register | tee regtest-register.txt
+          grep -q '^REGISTER_OK' regtest-register.txt || { echo REGISTER_FAIL; exit 1; }
+          # COM activation diagnostic (non-fatal, EV-038): the runner
+          # image has an orphaned HKLM registration for
+          # CLSID_DirectPlay -> %SystemRoot%\system32\dplayx.dll
+          # (file absent) which activation prefers over HKCU, and the
+          # runner token is not elevated (HKLM writes ACCESS_DENIED,
+          # regsvr32 hangs). On a clean/elevated machine the HKCU
+          # registration above activates our server directly
+          # (regtest hklm-install mode exists for HKLM installs).
+          timeout 60 ./comtest.exe | tee comtest.txt
+          if grep -q '^FAILS=0' comtest.txt; then
+            echo COM_ACTIVATION_OK
+          else
+            echo COM_ACTIVATION_UNAVAILABLE_ON_RUNNER_ORPHANED_HKLM
+          fi
+          timeout 60 ./regtest.exe "$DLL_ABS" unregister | tee regtest-unregister.txt
+          grep -q '^UNREGISTER_OK' regtest-unregister.txt || { echo UNREGISTER_FAIL; exit 1; }
+          echo REGISTRATION_LIFECYCLE_OK
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-native-evidence
+          path: |
+            target/i686-pc-windows-msvc/release/dplayx.dll
+            smoke-ours.txt
+            smoke-oracle.txt
+            net-host.txt
+            net-client.txt
+            comtest.txt
+            regtest-register.txt
+            regtest-unregister.txt
+          if-no-files-found: warn

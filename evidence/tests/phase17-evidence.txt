@@ -1,0 +1,67 @@
+Phase 17 evidence pass (EV-037) — 2026-12-12
+Goal: close every Not-run RTM row that can be closed from this terminal
+with executed evidence; leave honestly blocked only what needs a real
+Windows environment. Result: 22 of 25 Not-run rows updated, 3 remain.
+
+NEW TESTS (all passing, in CI):
+- decode_survives_deterministic_mutation_fuzz (transport): seeded
+  xorshift, 20,000 mutated valid packets + 5,000 magic-valid garbage
+  buffers through decode() — no panic. (REQ-SEC-005)
+- Oversized Send slot check (session): 16 MiB+1 claim against a 1-byte
+  buffer returns E_INVALIDARG, queue unchanged. (REQ-SEC-003)
+- enum_callback_may_reenter_slots (session): EnumPlayers callback calls
+  GetPlayerName nested → S_OK, no deadlock (snapshot pattern).
+  (REQ-SEC-006)
+- Existing coverage relied on: copy_in cap tests, codec bounds/
+  truncation suites, checked walks (SEC-001/002/004).
+
+WINE REGISTRY TEST (REQ-OPS-002 partial):
+Scratch harness regtest.exe calls DllRegisterServer/DllUnregisterServer
+on the EV-036 DLL under Wine 9:
+  DllRegisterServer hr=0x00000000; both CLSID InprocServer32 keys open
+  (r=0) with default REG_SZ value = the DLL's Z: path;
+  DllUnregisterServer hr=0x00000000; key gone afterwards (open -> 2).
+Note: first attempt queried wrong textual CLSID forms
+(...00A0434293CB / ...00A0C986ABFC from memory); evidence catalogue
+(evidence/interfaces/clsid-iid-registry.md, parsed from dplay.h) forms
+are ...00A0C90A43CB and ...0000F803ABFC — our guids.rs/clsid_string
+were correct all along. No registry defect found.
+
+CLEAN-COPY BUILD (REQ-NF-003, REQ-DOC-001 part):
+git archive HEAD extracted to scratch/cleanbuild (tracked files only,
+incl. .cargo/config.toml); cargo xwin build -p dplayx --release
+succeeded; fix-export-ordinals applied + --check EXPORTS_OK.
+Byte-identical to workspace build: NO (first diff at byte 129, PE
+timestamp area). Two forced rebuilds with SOURCE_DATE_EPOCH=0 also
+differ (PDB GUID per lld-link). Recorded as F13-style finding:
+clean build reproducible functionally, not byte-reproducible yet.
+
+AUDITS (executed commands, recorded):
+- Toolchain: rustc 1.100.1 / cargo 1.100.1, pinned by rust-toolchain.toml (REQ-NF-001)
+- Architecture: PE32 i386 verified by file/llvm-readobj on local+CI builds (REQ-NF-002)
+- Logging: zero println!/eprintln!/dbg!/log/tracing calls in production
+  src (crates/*/src, dll/*/src, tests excluded by grep) (REQ-NF-004)
+- Tree: 18 crates matching blueprint §9; git ls-files shows zero
+  C/C++/Python files (Rust-only tree holds) (REQ-NF-005)
+- Determinism: com-runtime lib tests 22 passed, identical on repeated
+  runs (2 fresh + 10x loop in EV-034) (REQ-NF-006)
+
+DOCUMENTS CREATED:
+- docs/DOC-019-compatibility-matrix.md (§19 matrix, honest §18.2
+  statuses; DP8 Unsupported per DEC-007)
+- docs/DOC-020-known-limitations-register.md (functional + security +
+  verification limitations, incl. F1 token residual)
+
+RTM (DOC-012) UPDATES: 22 rows Result/Status updated with EV-037
+evidence (SEC-001..007, NF-001..008, NET-001/002 partial, OPS-001,
+OPS-002 partial, DOC-001 partial, TEST-001 partial, F-003 out-of-scope).
+Remaining "Not run" (3, all Windows-environment-blocked):
+  REQ-PERF-001/002 — Windows performance baselines/suite
+  REQ-TEST-002 — oracle differential run (needs legacy Windows image
+  with System32 dplayx.dll + registered SPs)
+
+Verification: cargo fmt clean; cargo test --workspace exit 0
+(com-runtime 22, dplayx 2); clippy 0 warnings. Wine/CI evidence for
+the DLL itself unchanged since EV-036 (no production code changes in
+EV-037; tests + docs only). Real-Windows CI on push.
+Classification: OBSERVED (host + Wine registry; CI on push).

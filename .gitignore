@@ -1,0 +1,10 @@
+/target
+**/target/
+.DS_Store
+
+# Historical reference archives (extracted reference only, DEC-002)
+SHC_DirectPlay_Analysis_v2/
+shc-dplayx/
+
+# Locally generated source archive (recreate: git archive --format=zip HEAD)
+dplayx-source.zip

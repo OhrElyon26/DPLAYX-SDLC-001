@@ -1,0 +1,26 @@
+Phase 9 foundation Wine smoke test — 2026-12-12
+Environment: Wine 9.0 prefix /home/codespace/wp-test (WINEARCH=win64 WoW64), WINEDLLOVERRIDES=dplayx=n (force native load; Wine builtin dplay otherwise hijacks by name), clean env (env -i) + xvfb-run.
+Binary under test: target/i686-pc-windows-msvc/debug/dplayx.dll after scripts/build/fix-export-ordinals.py (oracle ordinal order).
+Harness: evidence/tests/winetest-main.rs (i686-pc-windows-msvc exe calling LoadLibrary/GetProcAddress + vtable slots).
+Classification: development smoke evidence under Wine only — NOT Windows referee verification (DEC-005/DEC-006).
+Raw output:
+CHECK LoadLibrary PASS
+CHECK DirectPlayCreate hr=0x00000000 PASS
+CHECK QI(IID_IDirectPlay4) hr=0x0 identity PASS
+CHECK QI(IID_IDirectPlay4A) hr=0x0 PASS
+CHECK QI(bogus) hr=0x80004002 null PASS
+CHECK slot18 probe hr=0x8877001e size=105 PASS
+CHECK slot18 fetch hr=0x0 size=105 PASS
+CHECK chunks total=105 sp=0x7d916c0 modem=0xf6dcc200 mlen=25 PASS
+CHECK modem payload double-NUL PASS
+CHECK slot19 caps hr=0x0 size=40 maxbuf=0xffffffff maxplayers=0x10000 PASS
+CHECK slot19 badsize hr=0x80070057 PASS
+CHECK slot14 probe hr=0x8877001e size=40 PASS
+CHECK AddRef=4 Release=1 PASS
+CHECK GetClassObject(bogus) hr=0x80040111 PASS
+CHECK GetClassObject(CLSID_DP) hr=0x0 PASS
+CHECK Factory.CreateInstance(IID4) hr=0x0 identity PASS
+FAILS=0
+X connection to :99 broken (explicit kill or server shutdown).
+X connection to :99 broken (explicit kill or server shutdown).
+X connection to :99 broken (explicit kill or server shutdown).

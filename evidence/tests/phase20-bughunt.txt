@@ -1,0 +1,68 @@
+Phase 20 — fixes for uploaded debug handover reports (2026-12-12)
+Inputs: "Dplayx Ai Handover.md" (BUG-01..06, LIM-01..08),
+"dplayx-ai-handover.md" (RISK-001..015, doc inconsistencies §6),
+"dplayx-debug-handover.md" (EV-039..041 summary, already fixed).
+Commit base: 1729672 (post EV-041 CI run 48961944429 green).
+
+FIXED (code, red-first tests):
+EV-042 BUG-05 aggregation: DirectPlayCreate and
+  DirectPlayLobbyCreateA/W ignored pUnkOuter (factory already
+  checked). Now return CLASS_E_NOAGGREGATION 0x80040110 with *out
+  zeroed. Test create_rejects_aggregation_outer (pre-fix S_OK).
+EV-043 BUG-02 NULL callback crash in DirectPlayEnumerateA/W:
+  source had a `cb_ptr == 0` check on a non-nullable fn-pointer
+  type — rustc elides it (handover disassembly: unchecked indirect
+  call). Parameter is now Option<fn> (same ABI), None ->
+  DPERR_INVALIDPARAM. Tests enumerate_null_callback_is_invalidparam
+  + enumerate_with_callback_still_invokes.
+EV-044 LIM-04/RISK-011 SendChatMessage: validate DPCHAT.dwSize
+  covers the message-pointer field (8 + sizeof(usize)) before
+  reading it; too-small -> E_INVALIDARG. Test
+  send_chat_message_validates_dwsize.
+EV-045 RISK-012 alloc_id: exhaustion no longer panics via expect();
+  alloc_id_bounded returns 0 sentinel, all three callers guard
+  (CANTCREATEPLAYER / CANTCREATEGROUP / suppressed JOIN_ACK).
+  Test alloc_id_bounded_exhaustion_returns_zero.
+EV-046 BUG-03/RISK-003 oversized remote Send: payloads over
+  MAX_REMOTE_DATA (65,490 = 65507-17) with an active transport
+  socket now return DPERR_SENDTOOBIG and do not queue (previously
+  queued locally, dropped by route_outbound, S_OK reported).
+  transport_active() sampled before the session lock (no lock-order
+  inversion). Caps dwMaxBufferSize deliberately unchanged
+  (oracle-measured 0xffffffff, EV-016; smoke slot19 requires it).
+  Test send_oversize_remote_returns_sendtoobig.
+EV-047 BUG-06 DllCanUnloadNow: no longer hardcoded S_FALSE.
+  com_runtime::can_unload_now() = both singleton refcounts at
+  floor (1) AND session not Hosting/Joined AND no transport
+  socket; poisoned lock -> S_FALSE. Test
+  can_unload_now_tracks_activity (true-path not asserted: parallel
+  lib tests transiently hold references).
+
+DOCUMENTED (no behavior change, with rationale):
+EV-048 BUG-01 platform floor: imports verified on current DLL
+  (llvm-readobj): api-ms-win-core-synch-l1-2-0 + bcryptprimitives
+  -> LoadLibrary fails on Windows 7/8. Minimum supported OS is
+  Windows 10; recorded in DOC-019 (Windows version row) and
+  DOC-020 item 9a. No win7 thunking in Beta scope.
+  BUG-04 SP divergence (legacy enumerate = TCPIP only vs
+  EnumConnections Serial/Modem/TCPIP, versions 0): retained
+  archive-observed behavior, documented DOC-020 item 9b.
+  DOC-018 header rewritten (was stale "Draft"); DOC-019 registry
+  row corrected to real-Windows OBSERVED (EV-038) + EV-039..041
+  row added; DOC-020 items 4/8/9/11 updated (oversize cap +
+  SENDTOOBIG, dwSize resolved, alloc resolved, password-enforced
+  but plaintext caveat).
+
+NOT FIXED (documented accepted Beta scope, unchanged):
+DPX1 auth token/HMAC + rate limiting (LIM-03/RISK-001/002, DPX1 v2),
+single shared queue, host relay, lobby >=19 slots, oracle
+differential, clean-machine activation, perf baselines.
+
+Verification: cargo fmt clean; cargo test --workspace exit 0
+(com-runtime 29 passed, dplayx 5 passed); clippy 0 warnings;
+com-runtime 10/10 repeat runs identical. xwin release PE32 i386
+ordinal patch+check EXPORTS_OK, patched sha256
+0a1d0631f72ef30a94757dadd33f119e259333d38fa43bbfbf9a279a2ad8dd9c.
+Wine: smoke 65 PASS FAILS=0 (slot19 caps unchanged PASS);
+nettest HOST/CLIENT ok=true exit 0. Real-Windows CI on push.
+Classification: OBSERVED (host + Wine; CI rerun on push).

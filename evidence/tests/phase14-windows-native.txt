@@ -1,0 +1,123 @@
+Phase 14 real-Windows verification — 2026-12-12
+Environment: GitHub Actions windows-latest (genuine Microsoft Windows),
+workflow .github/workflows/windows-native-test.yml. This is the same
+referee-class path as EV-028; Wine results in phase14-bughunt.txt remain
+non-referee. A local 32-bit Windows VM was assessed and rejected in this
+Codespace: /dev/kvm present but not accessible to the user (not in kvm
+group), qemu-system-x86 installable via apt, but only 6.9 GB disk free
+(Windows install needs ~25 GB) and no legal automated ISO source.
+
+Run 1 (commit a76ffba): 48944548162 — FAILED at Unit tests (exit 101).
+Cause: test race introduced by EV-034 — vtable_slot_wrapper_invokes_callback
+and inbound_guard_and_receive_filters ran in parallel against the shared
+global SessionInner; the wrapper test reset state to Hosting while the
+guard test asserted add_remote_player()==0 in Idle (got 1). Linux had
+passed repeatedly by scheduling luck; Windows scheduling exposed it.
+Fix (commit 2b12c0b): session tests serialized via SESSION_TEST_LOCK
+(session.rs tests), poison-tolerant guard. Local: 10/10 repeated
+com-runtime lib runs pass, clippy 0, fmt clean.
+
+Run 2 (commit 2b12c0b): 48944686707 — SUCCESS (all steps):
+- cargo test --workspace (native x86_64 MSVC): pass
+- cargo build -p dplayx --release --target i686-pc-windows-msvc: pass
+- fix-export-ordinals applied + --check: oracle order 1-11 verified
+- winetest.exe vs OUR dll natively on Windows: 65 PASS, FAILS=0 (verbatim below)
+- nettest host+client natively: discover BetaRoom, join id=2,
+  ping client->host, pong host->client, both ok=true (verbatim below)
+- Differential vs C:\Windows\System32\dplayx.dll: LoadLibrary FAIL
+  (informational only; legacy MS DLL absent on this runner image, same
+  inconclusive result as EV-028 — oracle differential still pending)
+Artifact DLL (native MSVC; differs from local xwin/lld build hash by
+toolchain): PE32 Intel 80386,
+sha256 df9ba4a269b347ac7a7d5659e481d17e992066adc943ded86394b1bb3f221b32
+Run URL: https://github.com/OhrElyon26/dplayx/actions/runs/48944686707
+
+Classification: OBSERVED (real Microsoft Windows via CI) for the EV-033
+and EV-034 paths exercised above. Supersedes the "CI rerun on push"
+pending note in those rows, subject to the docs commit that records this
+file re-running green.
+--- smoke-ours (verbatim, artifact smoke-ours.txt) ---
+CHECK LoadLibrary PASS
+CHECK DirectPlayCreate hr=0x00000000 PASS
+CHECK QI(IID_IDirectPlay4) hr=0x0 identity PASS
+CHECK QI(IID_IDirectPlay4A) hr=0x0 PASS
+CHECK QI(bogus) hr=0x80004002 null PASS
+CHECK slot18 probe hr=0x8877001e size=105 PASS
+CHECK slot18 fetch hr=0x0 size=105 PASS
+CHECK chunks total=105 sp=0x7d916c0 modem=0xf6dcc200 mlen=25 PASS
+CHECK modem payload double-NUL PASS
+CHECK slot19 caps hr=0x0 size=40 maxbuf=0xffffffff maxplayers=0x10000 PASS
+CHECK slot19 badsize hr=0x80070057 PASS
+CHECK slot14 probe hr=0x8877001e size=40 PASS
+CHECK AddRef=4 Release=1 PASS
+CHECK GetClassObject(bogus) hr=0x80040111 PASS
+CHECK GetClassObject(CLSID_DP) hr=0x0 PASS
+CHECK Factory.CreateInstance(IID4) hr=0x0 identity PASS
+CHECK slot24 Open(CREATE) hr=0x0 PASS
+CHECK slot6 CreatePlayer hr=0x0 id=1 PASS
+CHECK slot6 CreatePlayer2 hr=0x0 id=2 PASS
+CHECK slot21 probe hr=0x8877001e size=23 PASS
+CHECK slot21 fetch hr=0x0 size=23 PASS
+CHECK slot12 EnumPlayers hr=0x0 count=2 last=2 PASS
+CHECK slot9 Destroy hr=0x0 again=0x88770096 PASS
+CHECK slot35 EnumConnections hr=0x0 count=3 first=0xf1d6860 size=80 PASS
+CHECK slot22 GetSessionDesc probe=0x8877001e fetch=0x0 size=92 PASS
+CHECK Factory.CreateInstance(Lobby3) hr=0x0 PASS
+CHECK Lobby QI(Lobby3) hr=0x0 identity PASS
+CHECK Lobby slot5 EnumAddress hr=0x0 chunks=3 PASS
+CHECK slot4 Close hr=0x0 players_after=0 PASS
+CHECK s2 Open(CREATE) hr=0x0 PASS
+CHECK s2 players id=1,2 PASS
+CHECK slot29/20 PlayerData set=0x0 probe=0x8877001e fetch=0x0 bytes=[1, 2, 3] PASS
+CHECK slot20 bad id hr=0x88770096 PASS
+CHECK slot30 SetPlayerName hr=0x0 fetch=0x0 name_ok=true PASS
+CHECK slot26 Send hr=0x0 slot17 count hr=0x0 n=1 PASS
+CHECK slot25 Receive probe=0x8877001e fetch=0x0 from=1 data_ok=true PASS
+CHECK slot25 empty hr=0x887700be PASS
+CHECK slot49 SendEx hr=0x0 recv=0x0 data_ok=true PASS
+CHECK slot5 CreateGroup hr=0x0 gid=3 PASS
+CHECK slot3 AddToGroup hr=0x0 slot10 enum hr=0x0 count=1 PASS
+CHECK slot11 EnumGroups hr=0x0 count=1 PASS
+CHECK slot27/15 GroupData set=0x0 get=0x0 ok=true PASS
+CHECK slot16 GetGroupName probe=0x8877001e fetch=0x0 size=22 PASS
+CHECK slot13 EnumSessions hr=0x0 count=1 first_size=80 PASS
+CHECK slot8 DestroyGroup hr=0x0 again=0x8877009b groups_after=0 PASS
+CHECK s2 Close hr=0x0 PASS
+CHECK s3 Open+players hr=0x0 ids=1,2 PASS
+CHECK slot46 GetPlayerFlags hr=0x0 flags=0x10 PASS
+CHECK slot45 Account probe=0x8877001e fetch=0x0 size=6 data_ok=true PASS
+CHECK s3 groups ga=3 gb=4 PASS
+CHECK slot32 AddGroupToGroup hr=0x0 slot44 parent hr=0x0 par=3 PASS
+CHECK slot36 EnumGroupsInGroup hr=0x0 count=1 PASS
+CHECK slot34 DeleteGroupFromGroup hr=0x0 par_after=0 PASS
+CHECK slot47/48 owner hr=0x0 before=1 set=0x0 after=2 PASS
+CHECK slot43 GetGroupFlags hr=0x0 flags=0 PASS
+CHECK slot37 GetConnSettings probe=0x8877001e fetch=0x0 size=80 PASS
+CHECK slot41 SetConnSettings hr=0x0 get=0x0 size=128 PASS
+CHECK slot38 InitializeConnection hr=0x0 PASS
+CHECK slot42 StartSession hr=0x0 bad=0x8877009b PASS
+CHECK slot40 SendChatMessage hr=0x0 recv=0x0 data_ok=true PASS
+CHECK slot50 GetMessageQueue hr=0x0 max=65535 num=1 mid=2 PASS
+CHECK slot51 CancelMessage hr=0x0 again=0x88770172 PASS
+CHECK slot52 CancelPriority hr=0x0 num_after=0 PASS
+CHECK s3 Close hr=0x0 slot39 SecureOpen hr=0x0 PASS
+CHECK s3 final Close hr=0x0 PASS
+FAILS=0
+--- nettest host (verbatim, real Windows) ---
+HOST_OPEN hr=0x0
+HOST_PLAYER hr=0x0 id=1
+HOST_READY
+GOT from=2 to=1 data=ping-from-client
+HOST_SENT hr=0x0
+HOST_DONE ok=true
+--- nettest client (verbatim, real Windows) ---
+CLIENT_ENUM try=1 hr=0x0 count=2
+CLIENT_DISCOVERED found=true name=BetaRoom
+CLIENT_JOIN hr=0x0
+CLIENT_PLAYER hr=0x0 id=2
+CLIENT_SENT hr=0x0
+GOT from=2 to=1 data=ping-from-client
+GOT from=1 to=2 data=pong-from-host
+CLIENT_DONE ok=true
+--- oracle differential (verbatim, informational) ---
+CHECK LoadLibrary FAIL

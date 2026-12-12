@@ -1,0 +1,7 @@
+# Static CRT for the 32-bit Windows DLL (EV-035, F6): the Microsoft
+# oracle links its CRT statically; without this both our builds import
+# VCRUNTIME140.dll and fail to load on machines without the VC++
+# redistributable. Applies to cargo-xwin and native MSVC builds alike;
+# host (x86_64-linux) builds are unaffected.
+[target.i686-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

@@ -1,0 +1,11 @@
+# Fetched 2026-12-12 from ReactOS master (public SDK headers)
+https://raw.githubusercontent.com/reactos/reactos/master/sdk/include/psdk/dplay8.h
+https://raw.githubusercontent.com/reactos/reactos/master/sdk/include/psdk/dpaddr.h
+# Attempted and NOT FOUND (404): https://raw.githubusercontent.com/reactos/reactos/master/sdk/include/psdk/dplay8id.h
+9c7537661ece752fe1b64ab5820a21a2d8347dde84374a7253dccb298db05c06  evidence/public-headers/reactos/dplay8.h
+9794532393091222164e8a55860a7f17b4221ee2b9f68609468967942632f099  evidence/public-headers/reactos/dpaddr.h
+#
+# UPDATE 2026-12-12 (EV-029): the two .h files above were removed from
+# the repository so the tree is 100% Rust source (plus evidence/docs).
+# Their hashes and source URLs are preserved in this file; the derived
+# DP8 inventory lives in evidence/interfaces/dp8-inventory.json/.md.

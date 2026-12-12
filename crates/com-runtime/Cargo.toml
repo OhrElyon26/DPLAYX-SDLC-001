@@ -1,0 +1,8 @@
+[package]
+name = "com-runtime"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+dplay-types = { path = "../dplay-types" }
+win32-abi = { path = "../win32-abi" }

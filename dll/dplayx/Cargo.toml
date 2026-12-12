@@ -1,0 +1,12 @@
+[package]
+name = "dplayx"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+com-runtime = { path = "../../crates/com-runtime" }
+dplay-types = { path = "../../crates/dplay-types" }
+win32-abi = { path = "../../crates/win32-abi" }
