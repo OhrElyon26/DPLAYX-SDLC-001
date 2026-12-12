@@ -112,6 +112,10 @@ jobs:
           grep -q '^UNREGISTER_OK' regtest-unregister.txt || { echo UNREGISTER_FAIL; exit 1; }
           echo REGISTRATION_LIFECYCLE_OK
 
+      - name: Build perf harness
+        shell: bash
+        run: rustc --edition 2024 -O --target i686-pc-windows-msvc evidence/tests/perf-main.rs -o perf.exe
+
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v4
@@ -126,4 +130,75 @@ jobs:
             comtest.txt
             regtest-register.txt
             regtest-unregister.txt
+            perf.exe
+          if-no-files-found: warn
+
+  # Oracle differential/perf/activation on the owner's self-hosted
+  # Windows machine (label: oracle) which has Microsoft's DirectPlay
+  # legacy feature installed (real C:\Windows\SysWOW64\dplayx.dll +
+  # registered service providers). Report-mode first runs: diffs are
+  # recorded as artifacts, job fails only on missing oracle/artifact.
+  oracle:
+    needs: windows-native
+    runs-on: [self-hosted, oracle]
+    timeout-minutes: 20
+    steps:
+      - name: Oracle differential + perf + activation (report mode)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          Write-Host "ORACLE_START host=$env:COMPUTERNAME user=$env:USERNAME"
+          $oracle = 'C:\Windows\SysWOW64\dplayx.dll'
+          if (-not (Test-Path $oracle)) { Write-Host "ORACLE_MISSING $oracle - enable Legacy Components DirectPlay"; exit 1 }
+          $ohash = (Get-FileHash $oracle -Algorithm SHA256).Hash
+          Write-Host "ORACLE_SHA256 $ohash"
+          $hdr = @{ Authorization = "Bearer $env:GITHUB_TOKEN"; Accept = 'application/vnd.github+json' }
+          $repo = $env:GITHUB_REPOSITORY
+          $runId = $env:GITHUB_RUN_ID
+          $arts = Invoke-RestMethod -Headers $hdr -Uri "https://api.github.com/repos/$repo/actions/runs/$runId/artifacts"
+          $a = $arts.artifacts | Where-Object { $_.name -eq 'windows-native-evidence' } | Select-Object -First 1
+          if (-not $a) { Write-Host 'ARTIFACT_NOT_FOUND in current run'; exit 1 }
+          Write-Host "ARTIFACT_ID $($a.id) from run $runId"
+          Invoke-WebRequest -Headers $hdr -Uri "https://api.github.com/repos/$repo/actions/artifacts/$($a.id)/zip" -OutFile artifact.zip
+          Expand-Archive -Force artifact.zip -DestinationPath .\oracle-work
+          Copy-Item .\oracle-work\target\i686-pc-windows-msvc\release\dplayx.dll .\ours-dplayx.dll -Force
+          & .\oracle-work\winetest.exe C:\Windows\System32\dplayx.dll > oracle-smoke.txt 2>&1
+          & .\oracle-work\winetest.exe .\ours-dplayx.dll > ours-smoke.txt 2>&1
+          function NormLines($file) {
+            Get-Content $file | Where-Object { $_ -match '^CHECK ' } | ForEach-Object { (($_ -replace '0x[0-9a-fA-F]+','0x#') -replace '\d+','#') } | Sort-Object
+          }
+          $ol = @(NormLines .\oracle-smoke.txt)
+          $ul = @(NormLines .\ours-smoke.txt)
+          $diff = @(Compare-Object $ol $ul)
+          $diff | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" } | Set-Content differential.txt
+          Write-Host "DIFF_LINES $($diff.Count) oracle_checks=$($ol.Count) ours_checks=$($ul.Count)"
+          Get-Content .\oracle-smoke.txt | Select-String 'FAILS=' | ForEach-Object { Write-Host "ORACLE_$_" }
+          Get-Content .\ours-smoke.txt | Select-String 'FAILS=' | ForEach-Object { Write-Host "OURS_$_" }
+          & .\oracle-work\perf.exe C:\Windows\System32\dplayx.dll > perf-oracle.txt 2>&1
+          & .\oracle-work\perf.exe .\ours-dplayx.dll > perf-ours.txt 2>&1
+          Get-Content .\perf-oracle.txt
+          Get-Content .\perf-ours.txt
+          $dllAbs = (Resolve-Path .\ours-dplayx.dll).Path
+          & C:\Windows\SysWOW64\regsvr32.exe /s $dllAbs > activation-regsvr.txt 2>&1
+          Write-Host "REGSVR_REGISTER_EXIT $LASTEXITCODE"
+          & .\oracle-work\comtest.exe > activation-comtest.txt 2>&1
+          Get-Content .\activation-comtest.txt
+          & C:\Windows\SysWOW64\regsvr32.exe /u /s $dllAbs > activation-unregsvr.txt 2>&1
+          Write-Host "REGSVR_UNREGISTER_EXIT $LASTEXITCODE"
+          Write-Host ORACLE_JOB_DONE
+          exit 0
+
+      - name: Upload oracle artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: oracle-evidence
+          path: |
+            oracle-smoke.txt
+            ours-smoke.txt
+            differential.txt
+            perf-oracle.txt
+            perf-ours.txt
+            activation-comtest.txt
+            activation-regsvr.txt
           if-no-files-found: warn

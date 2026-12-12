@@ -1,0 +1,193 @@
+// Perf harness (EV-052): timing loops over the DP4A surface, run
+// against a DLL path argument:
+//   perf.exe <dllpath>
+// Prints PERF op=<name> n=<count> ms=<elapsed> lines. Used by the
+// self-hosted oracle job for PERF-001/002 baselines (ours vs the
+// Microsoft runtime on the same machine). LoadLibrary-based like
+// winetest-main.rs; slot numbers mirror it.
+use std::ffi::CString;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Instant;
+
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn LoadLibraryA(name: *const u8) -> *mut u8;
+    fn GetProcAddress(module: *mut u8, name: *const u8) -> *mut u8;
+}
+
+type CreateFn = unsafe extern "system" fn(*const u8, *mut *mut u8, *mut u8) -> u32;
+type OpenFn = unsafe extern "system" fn(*mut u8, *mut u8, u32) -> u32;
+type CreatePlayerFn =
+    unsafe extern "system" fn(*mut u8, *mut u32, *mut u8, *mut u8, *mut u8, u32, u32) -> u32;
+type DestroyPlayerFn = unsafe extern "system" fn(*mut u8, u32) -> u32;
+type EnumPlayersFn =
+    unsafe extern "system" fn(*mut u8, *const u8, *mut u8, *mut u8, u32) -> u32;
+type SendFn = unsafe extern "system" fn(*mut u8, u32, u32, u32, *mut u8, u32) -> u32;
+type ReceiveFn = unsafe extern "system" fn(*mut u8, *mut u32, *mut u32, u32, *mut u8, *mut u32) -> u32;
+type CloseFn = unsafe extern "system" fn(*mut u8) -> u32;
+
+static ENUM_COUNT: AtomicU32 = AtomicU32::new(0);
+unsafe extern "system" fn enum_cb(
+    _id: u32,
+    _flags: u32,
+    _name: *const u8,
+    _flags2: u32,
+    _ctx: *mut u8,
+) -> i32 {
+    ENUM_COUNT.fetch_add(1, Ordering::SeqCst);
+    1
+}
+
+unsafe fn slot<T>(obj: *mut u8, idx: usize) -> T {
+    let vt = unsafe { *(obj as *const *const usize) };
+    let addr = unsafe { *vt.add(idx) };
+    unsafe { std::mem::transmute_copy(&addr) }
+}
+
+fn report(op: &str, n: u32, start: Instant, ok: bool) {
+    let ms = start.elapsed().as_secs_f64() * 1000.0;
+    println!("PERF op={op} n={n} ms={ms:.3} us_per_op={:.3} ok={ok}", ms * 1000.0 / f64::from(n));
+}
+
+fn main() {
+    let path = std::env::args().nth(1).unwrap_or_default();
+    let cpath = CString::new(path.replace('/', "\\")).expect("path");
+    unsafe {
+        let dll = LoadLibraryA(cpath.as_ptr() as *const u8);
+        if dll.is_null() {
+            println!("PERF_FAIL LoadLibrary");
+            std::process::exit(1);
+        }
+        let create: CreateFn =
+            std::mem::transmute(GetProcAddress(dll, b"DirectPlayCreate\0".as_ptr()));
+        let mut obj: *mut u8 = std::ptr::null_mut();
+        let hr = create(std::ptr::null(), &mut obj, std::ptr::null_mut());
+        if hr != 0 || obj.is_null() {
+            println!("PERF_FAIL DirectPlayCreate hr={hr:#x}");
+            std::process::exit(1);
+        }
+        // Open(CREATE) with a minimal desc (mirrors winetest-main).
+        let sess_name = b"PerfRoom\0";
+        let mut desc = [0u32; 20];
+        desc[0] = 80;
+        desc[10] = 8;
+        desc[12] = sess_name.as_ptr() as u32;
+        let open_fn: OpenFn = slot(obj, 24);
+        let hr = open_fn(obj, desc.as_mut_ptr() as *mut u8, 2);
+        if hr != 0 {
+            println!("PERF_FAIL Open hr={hr:#x}");
+            std::process::exit(1);
+        }
+        let cp: CreatePlayerFn = slot(obj, 6);
+        let pname = b"Perf\0";
+        let p = pname.as_ptr() as usize;
+        let mut name_struct = [p, 0usize, p, p];
+        // DPName is 16 bytes: dwSize, dwFlags, short*, long*. The
+        // array above puts the size in the low half on 32-bit.
+        name_struct[0] = 16;
+        let mut me: u32 = 0;
+        let hr = cp(
+            obj,
+            &mut me,
+            name_struct.as_mut_ptr() as *mut u8,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            0,
+            0,
+        );
+        if hr != 0 || me == 0 {
+            println!("PERF_FAIL CreatePlayer hr={hr:#x} id={me}");
+            std::process::exit(1);
+        }
+        let send_fn: SendFn = slot(obj, 26);
+        let recv_fn: ReceiveFn = slot(obj, 25);
+        let ep: EnumPlayersFn = slot(obj, 12);
+        let dp: DestroyPlayerFn = slot(obj, 9);
+        let close_fn: CloseFn = slot(obj, 4);
+
+        let hello = b"hello";
+        let mut mbuf = vec![0u8; 2048];
+        // Warmup (first-call init costs differ per implementation).
+        for _ in 0..50 {
+            let _ = send_fn(obj, me, me, 0, hello.as_ptr() as *mut u8, 5);
+            let (mut f, mut t, mut msz) = (0u32, 0u32, 0u32);
+            let _ = recv_fn(obj, &mut f, &mut t, 0, std::ptr::null_mut(), &mut msz);
+            msz = mbuf.len() as u32;
+            let _ = recv_fn(obj, &mut f, &mut t, 0, mbuf.as_mut_ptr(), &mut msz);
+        }
+
+        // 1) Send+Receive ping-pong (small payloads).
+        let n = 2000u32;
+        let mut ok = true;
+        let t0 = Instant::now();
+        for _ in 0..n {
+            if send_fn(obj, me, me, 0, hello.as_ptr() as *mut u8, 5) != 0 {
+                ok = false;
+            }
+            let (mut f, mut t, mut msz) = (0u32, 0u32, mbuf.len() as u32);
+            if recv_fn(obj, &mut f, &mut t, 0, mbuf.as_mut_ptr(), &mut msz) != 0 {
+                ok = false;
+            }
+        }
+        report("send_recv_small", n, t0, ok);
+
+        // 2) EnumPlayers (count callback).
+        let n = 200u32;
+        let t0 = Instant::now();
+        for _ in 0..n {
+            let _ = ep(
+                obj,
+                std::ptr::null(),
+                enum_cb as *mut u8,
+                std::ptr::null_mut(),
+                0,
+            );
+        }
+        report("enum_players", n, t0, true);
+
+        // 3) Create+Destroy player churn.
+        let n = 200u32;
+        let mut ok = true;
+        let t0 = Instant::now();
+        for _ in 0..n {
+            let mut id: u32 = 0;
+            if cp(
+                obj,
+                &mut id,
+                name_struct.as_mut_ptr() as *mut u8,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                0,
+                0,
+            ) != 0
+            {
+                ok = false;
+                break;
+            }
+            if dp(obj, id) != 0 {
+                ok = false;
+                break;
+            }
+        }
+        report("create_destroy_player", n, t0, ok);
+
+        // 4) Send+Receive 1 KiB payloads.
+        let big = vec![b'x'; 1024];
+        let n = 500u32;
+        let mut ok = true;
+        let t0 = Instant::now();
+        for _ in 0..n {
+            if send_fn(obj, me, me, 0, big.as_ptr() as *mut u8, big.len() as u32) != 0 {
+                ok = false;
+            }
+            let (mut f, mut t, mut msz) = (0u32, 0u32, mbuf.len() as u32);
+            if recv_fn(obj, &mut f, &mut t, 0, mbuf.as_mut_ptr(), &mut msz) != 0 {
+                ok = false;
+            }
+        }
+        report("send_recv_1k", n, t0, ok);
+
+        let _ = close_fn(obj);
+        println!("PERF_DONE ok=true");
+    }
+}
