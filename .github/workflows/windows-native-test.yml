@@ -141,14 +141,17 @@ jobs:
   oracle:
     needs: windows-native
     runs-on: [self-hosted, oracle]
-    permissions:
-      actions: read
-      contents: read
     timeout-minutes: 20
     steps:
       - name: Allow PowerShell scripts for runner account
         shell: cmd
         run: powershell -NoProfile -ExecutionPolicy Bypass -Command "Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser -Force; Get-ExecutionPolicy -Scope CurrentUser"
+
+      - name: Download windows-native artifacts (this run)
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-native-evidence
+          path: oracle-work
 
       - name: Oracle differential + perf + activation (report mode)
         shell: powershell
@@ -159,15 +162,6 @@ jobs:
           if (-not (Test-Path $oracle)) { Write-Host "ORACLE_MISSING $oracle - enable Legacy Components DirectPlay"; exit 1 }
           $ohash = (Get-FileHash $oracle -Algorithm SHA256).Hash
           Write-Host "ORACLE_SHA256 $ohash"
-          $hdr = @{ Authorization = "Bearer $env:GITHUB_TOKEN"; Accept = 'application/vnd.github+json' }
-          $repo = $env:GITHUB_REPOSITORY
-          $runId = $env:GITHUB_RUN_ID
-          $arts = Invoke-RestMethod -Headers $hdr -Uri "https://api.github.com/repos/$repo/actions/runs/$runId/artifacts"
-          $a = $arts.artifacts | Where-Object { $_.name -eq 'windows-native-evidence' } | Select-Object -First 1
-          if (-not $a) { Write-Host 'ARTIFACT_NOT_FOUND in current run'; exit 1 }
-          Write-Host "ARTIFACT_ID $($a.id) from run $runId"
-          Invoke-WebRequest -Headers $hdr -Uri "https://api.github.com/repos/$repo/actions/artifacts/$($a.id)/zip" -OutFile artifact.zip
-          Expand-Archive -Force artifact.zip -DestinationPath .\oracle-work
           Copy-Item .\oracle-work\target\i686-pc-windows-msvc\release\dplayx.dll .\ours-dplayx.dll -Force
           & .\oracle-work\winetest.exe C:\Windows\System32\dplayx.dll > oracle-smoke.txt 2>&1
           & .\oracle-work\winetest.exe .\ours-dplayx.dll > ours-smoke.txt 2>&1
