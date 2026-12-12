@@ -148,6 +148,16 @@ fn main() {
         out = obj;
         let hr = qi(obj, &BOGUS, &mut out);
         check(&format!("QI(bogus) hr={hr:#010x} null"), hr == 0x80004002 && out.is_null());
+        // EV-053: the Microsoft runtime's DirectPlayCreate object is
+        // NOT the IID4A pointer (QI returns a different pointer,
+        // observed on the oracle runner) and calling Open through
+        // the create pointer crashes there. Switch to the QI'd
+        // IID4A pointer for all remaining slots (identity on ours).
+        let mut obj4a: *mut u8 = std::ptr::null_mut();
+        let hr = qi(obj, &IID4A, &mut obj4a);
+        if hr == 0 && !obj4a.is_null() {
+            obj = obj4a;
+        }
 
         let s18: Slot18Fn = slot(obj, 18);
         let mut size: u32 = 0;
@@ -202,6 +212,17 @@ fn main() {
         let sess_name = b"TestSession\0";
         let mut desc = [0u32; 20];
         desc[0] = 80;
+        // EV-053: nonzero instance/application GUIDs (zero GUIDs
+        // crash Microsoft's Open on the oracle runner; games always
+        // set an application GUID).
+        desc[2] = 0x1111_1111;
+        desc[3] = 0x2222_3333;
+        desc[4] = 0x4444_5555;
+        desc[5] = 0x6666_7777;
+        desc[6] = 0x8888_8888;
+        desc[7] = 0x9999_aaaa;
+        desc[8] = 0xbbbb_cccc;
+        desc[9] = 0xdddd_eeee;
         desc[10] = 8;
         desc[12] = sess_name.as_ptr() as u32;
         let open_fn: OpenFn = slot(obj, 24);

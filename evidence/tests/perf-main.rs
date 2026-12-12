@@ -42,6 +42,14 @@ const TCPIP: G = G {
     d3: 0x11cf,
     d4: [0x96, 0x0c, 0x00, 0x80, 0xc7, 0x53, 0x4e, 0x82],
 };
+/// IID_IDirectPlay4A {0AB1C531-4745-11D1-A7A1-0000F803ABFC} (EV-053;
+/// bytes match dplay-types catalogue + winetest_main).
+const IID4A_G: G = G {
+    d1: 0x0ab1_c531,
+    d2: 0x4745,
+    d3: 0x11d1,
+    d4: [0xa7, 0xa1, 0x00, 0x00, 0xf8, 0x03, 0xab, 0xfc],
+};
 type OpenFn = unsafe extern "system" fn(*mut u8, *mut u8, u32) -> u32;
 type CreatePlayerFn =
     unsafe extern "system" fn(*mut u8, *mut u32, *mut u8, *mut u8, *mut u8, u32, u32) -> u32;
@@ -107,10 +115,33 @@ fn main() {
         }
         println!("PERF_STAGE create ok");
         flush_out();
+        // EV-053: switch to the QI'd IID4A pointer (Microsoft's
+        // create pointer crashes at Open on the oracle runner).
+        {
+            let qi_fn: unsafe extern "system" fn(*mut u8, *const G, *mut *mut u8) -> u32 =
+                slot(obj, 0);
+            let mut o4a: *mut u8 = std::ptr::null_mut();
+            let hr = qi_fn(obj, &IID4A_G, &mut o4a);
+            println!("PERF_STAGE qi4a hr={hr:#x} same={}", o4a == obj);
+            flush_out();
+            if hr == 0 && !o4a.is_null() {
+                obj = o4a;
+            }
+        }
         // Open(CREATE) with a minimal desc (mirrors winetest-main).
         let sess_name = b"PerfRoom\0";
         let mut desc = [0u32; 20];
         desc[0] = 80;
+        // EV-053: nonzero instance/application GUIDs (zero GUIDs
+        // crash Microsoft's Open; see winetest-main).
+        desc[2] = 0x1111_1111;
+        desc[3] = 0x2222_3333;
+        desc[4] = 0x4444_5555;
+        desc[5] = 0x6666_7777;
+        desc[6] = 0x8888_8888;
+        desc[7] = 0x9999_aaaa;
+        desc[8] = 0xbbbb_cccc;
+        desc[9] = 0xdddd_eeee;
         desc[10] = 8;
         desc[12] = sess_name.as_ptr() as u32;
         let open_fn: OpenFn = slot(obj, 24);
