@@ -18,6 +18,7 @@ const fn g(d1: u32, d2: u16, d3: u16, b: [u8; 8]) -> G {
     G { d1, d2, d3, d4: b }
 }
 const MODEM: G = g(0x44eaa760, 0xcb68, 0x11cf, [0x9c, 0x4e, 0x00, 0xa0, 0xc9, 0x05, 0x42, 0x5e]);
+const TCPIP: G = g(0x36e95ee0, 0x8577, 0x11cf, [0x96, 0x0c, 0x00, 0x80, 0xc7, 0x53, 0x4e, 0x82]);
 const IID4: G = g(0x0ab1c530, 0x4745, 0x11d1, [0xa7, 0xa1, 0x00, 0x00, 0xf8, 0x03, 0xab, 0xfc]);
 const IID4A: G = g(0x0ab1c531, 0x4745, 0x11d1, [0xa7, 0xa1, 0x00, 0x00, 0xf8, 0x03, 0xab, 0xfc]);
 const CLSID_DP: G = g(0xd1eb6d20, 0x8923, 0x11d0, [0x9d, 0x97, 0x00, 0xa0, 0xc9, 0x0a, 0x43, 0xcb]);
@@ -98,14 +99,23 @@ fn main() {
             std::mem::transmute(GetProcAddress(dll, b"DllGetClassObject\0".as_ptr()));
 
         let mut obj: *mut u8 = std::ptr::null_mut();
-        let hr = create(&MODEM, &mut obj, std::ptr::null_mut());
+        // Provider select (EV-052): argv[2]=="tcpip" uses the TCP/IP
+        // SP GUID (oracle machines may lack a MODEM SP:
+        // DPERR_UNAVAILABLE at DirectPlayCreate, observed on the
+        // self-hosted oracle runner). Default MODEM (historical).
+        let provider = if std::env::args().nth(2).as_deref() == Some("tcpip") {
+            TCPIP
+        } else {
+            MODEM
+        };
+        let hr = create(&provider, &mut obj, std::ptr::null_mut());
         // Provider GUID in the label (EV-035, F8): MODEM and TCPIP
         // variant logs must be distinguishable.
         let create_ok = hr == 0 && !obj.is_null();
         check(
             &format!(
                 "DirectPlayCreate provider={:#010x} hr={hr:#010x}",
-                MODEM.d1
+                provider.d1
             ),
             create_ok,
         );
