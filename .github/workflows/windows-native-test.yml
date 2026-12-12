@@ -143,6 +143,10 @@ jobs:
     runs-on: [self-hosted, oracle]
     timeout-minutes: 20
     steps:
+      - name: Allow PowerShell scripts for runner account
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -Command "Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser -Force; Get-ExecutionPolicy -Scope CurrentUser"
+
       - name: Oracle differential + perf + activation (report mode)
         shell: powershell
         run: |
