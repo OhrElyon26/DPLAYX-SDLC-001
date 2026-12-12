@@ -87,6 +87,17 @@ fn main() {
         }
         let create: CreateFn =
             std::mem::transmute(GetProcAddress(dll, b"DirectPlayCreate\0".as_ptr()));
+        // EV-053: CoInitialize before COM use (Microsoft runtime
+        // factory/Open paths require it; oracle runner evidence).
+        unsafe {
+            let ole = LoadLibraryA(b"ole32.dll\0".as_ptr());
+            if !ole.is_null() {
+                let coinit: unsafe extern "system" fn(*mut u8) -> u32 = std::mem::transmute(
+                    GetProcAddress(ole, b"CoInitialize\0".as_ptr()),
+                );
+                let _ = coinit(std::ptr::null_mut());
+            }
+        }
         let mut obj: *mut u8 = std::ptr::null_mut();
         let hr = create(&TCPIP as *const G as *const u8, &mut obj, std::ptr::null_mut());
         if hr != 0 || obj.is_null() {

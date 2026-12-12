@@ -98,6 +98,18 @@ fn main() {
         let getclass: GetClassFn =
             std::mem::transmute(GetProcAddress(dll, b"DllGetClassObject\0".as_ptr()));
 
+        // EV-053: real applications CoInitialize before COM use;
+        // the Microsoft factory path fails without it
+        // (0x800401f0 on the oracle runner) and Open can crash.
+        unsafe {
+            let ole = LoadLibraryA(b"ole32.dll\0".as_ptr());
+            if !ole.is_null() {
+                let coinit: unsafe extern "system" fn(*mut u8) -> u32 = std::mem::transmute(
+                    GetProcAddress(ole, b"CoInitialize\0".as_ptr()),
+                );
+                let _ = coinit(std::ptr::null_mut());
+            }
+        }
         let mut obj: *mut u8 = std::ptr::null_mut();
         // Provider select (EV-052): argv[2]=="tcpip" uses the TCP/IP
         // SP GUID (oracle machines may lack a MODEM SP:
