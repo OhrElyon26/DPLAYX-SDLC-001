@@ -141,6 +141,9 @@ jobs:
   oracle:
     needs: windows-native
     runs-on: [self-hosted, oracle]
+    permissions:
+      actions: read
+      contents: read
     timeout-minutes: 20
     steps:
       - name: Allow PowerShell scripts for runner account
