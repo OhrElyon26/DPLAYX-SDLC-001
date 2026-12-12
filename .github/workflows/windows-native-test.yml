@@ -131,6 +131,10 @@ jobs:
             regtest-register.txt
             regtest-unregister.txt
             perf.exe
+            winetest.exe
+            nettest.exe
+            regtest.exe
+            comtest.exe
           if-no-files-found: warn
 
   # Oracle differential/perf/activation on the owner's self-hosted
