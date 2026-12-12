@@ -667,6 +667,13 @@ pub fn discover(timeout_ms: u32, app_filter: Option<Guid>) -> Vec<(SocketAddr, V
             continue;
         }
         out.push((addr, blob));
+        // EV-055: cap distinct responders (spoofed-source flood
+        // during the discovery window must not grow memory or
+        // callback spam without bound; 64 sessions is far beyond
+        // any real enumeration list).
+        if out.len() >= 64 {
+            break;
+        }
     }
     if let Some((first, _)) = out.first() {
         lock().host_addr = Some(*first);

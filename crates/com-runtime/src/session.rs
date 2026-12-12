@@ -44,11 +44,23 @@ pub struct Msg {
     pub data: Vec<u8>,
 }
 
+/// EV-055 (bug hunt): inbound-queue bounds. Previously the queue
+/// grew without bound — a flooding peer (or a local Send loop)
+/// whose messages the app never Receives could OOM the endpoint.
+/// Count cap matches the GetMessageQueue-reported maximum (65535,
+/// catalogue); the byte cap is a COMPATIBILITY-DECISION safety
+/// bound (oracle internal byte limit unmeasured).
+pub const MAX_QUEUE_MSGS: usize = 65535;
+pub const MAX_QUEUE_BYTES: usize = 64 * 1024 * 1024;
+
 pub struct SessionInner {
     pub state: SessionState,
     pub players: BTreeMap<u32, PlayerInfo>,
     pub groups: BTreeMap<u32, GroupInfo>,
     pub queue: std::collections::VecDeque<Msg>,
+    /// Running sum of `queue` payload lengths (EV-055); updated on
+    /// every push/remove/clear so the byte cap check is O(1).
+    pub queued_bytes: usize,
     pub next_msg_id: u32,
     pub connection_blob: Vec<u8>,
     pub session_started: bool,
@@ -67,6 +79,7 @@ impl SessionInner {
             players: BTreeMap::new(),
             groups: BTreeMap::new(),
             queue: std::collections::VecDeque::new(),
+            queued_bytes: 0,
             next_msg_id: 1,
             connection_blob: Vec::new(),
             session_started: false,
@@ -83,6 +96,7 @@ impl SessionInner {
         self.players.clear();
         self.groups.clear();
         self.queue.clear();
+        self.queued_bytes = 0;
         self.next_msg_id = 1;
         self.connection_blob.clear();
         self.session_started = false;
@@ -1237,11 +1251,17 @@ fn send_impl_id(from: u32, to: u32, flags: u32, data: *mut c_void, size: u32) ->
         if transport_active && bytes.len() > super::transport::MAX_REMOTE_DATA {
             return Err(hresults::DPERR_SENDTOOBIG.0);
         }
+        // EV-055: bound queue growth (see MAX_QUEUE_*). Fail loud
+        // locally instead of queuing unboundedly.
+        if s.queue.len() >= MAX_QUEUE_MSGS || s.queued_bytes + bytes.len() > MAX_QUEUE_BYTES {
+            return Err(hresults::DPERR_QUEUEFULL.0);
+        }
         let id = s.next_msg_id;
         s.next_msg_id = s.next_msg_id.wrapping_add(1);
         if s.next_msg_id == 0 {
             s.next_msg_id = 1;
         }
+        let n = bytes.len();
         s.queue.push_back(Msg {
             id,
             from,
@@ -1249,6 +1269,7 @@ fn send_impl_id(from: u32, to: u32, flags: u32, data: *mut c_void, size: u32) ->
             flags,
             data: bytes,
         });
+        s.queued_bytes += n;
         Ok(id)
     });
     let id = match queued {
@@ -1434,6 +1455,7 @@ unsafe fn receive_impl(
             }
         } else {
             let m = s.queue.remove(pos).expect("position found above");
+            s.queued_bytes -= m.data.len();
             Step::Ready {
                 from: m.from,
                 to: m.to,
@@ -2056,7 +2078,10 @@ unsafe fn get_message_queue_impl(
 fn cancel_by_id(msg_id: u32) -> u32 {
     let removed = with_session(|s| {
         if let Some(pos) = s.queue.iter().position(|m| m.id == msg_id) {
-            s.queue.remove(pos);
+            let m = s.queue.remove(pos);
+            if let Some(m) = m {
+                s.queued_bytes -= m.data.len();
+            }
             true
         } else {
             false
@@ -2137,11 +2162,18 @@ pub(crate) fn enqueue_inbound(from: u32, to: u32, flags: u32, data: Vec<u8>) {
         if s.state != SessionState::Hosting && s.state != SessionState::Joined {
             return;
         }
+        // EV-055: a flooding peer must not grow the queue without
+        // bound; drop newest beyond the caps (remote senders get
+        // no error channel — dropping is the transport contract).
+        if s.queue.len() >= MAX_QUEUE_MSGS || s.queued_bytes + data.len() > MAX_QUEUE_BYTES {
+            return;
+        }
         let id = s.next_msg_id;
         s.next_msg_id = s.next_msg_id.wrapping_add(1);
         if s.next_msg_id == 0 {
             s.next_msg_id = 1;
         }
+        let n = data.len();
         s.queue.push_back(Msg {
             id,
             from,
@@ -2149,6 +2181,7 @@ pub(crate) fn enqueue_inbound(from: u32, to: u32, flags: u32, data: Vec<u8>) {
             flags,
             data,
         });
+        s.queued_bytes += n;
     });
 }
 
@@ -3076,5 +3109,42 @@ mod tests {
         with_session(|s| {
             s.reset(SessionState::Idle);
         });
+    }
+
+    #[test]
+    fn inbound_queue_is_capped() {
+        // EV-055 (bug hunt): the inbound queue grew without bound —
+        // a peer (or local loop) flooding messages the app never
+        // Receives could OOM the endpoint. Cap count + total bytes.
+        let _g = session_test_guard();
+        with_session(|s| s.reset(SessionState::Hosting));
+        for _ in 0..(MAX_QUEUE_MSGS + 10) {
+            enqueue_inbound(2, 0, 0, vec![1u8]);
+        }
+        assert_eq!(with_session(|s| s.queue.len()), MAX_QUEUE_MSGS);
+        with_session(|s| s.reset(SessionState::Hosting));
+        for _ in 0..40 {
+            enqueue_inbound(2, 0, 0, vec![0u8; 2 * 1024 * 1024]);
+        }
+        let (n, nbytes) = with_session(|s| (s.queue.len(), s.queued_bytes));
+        assert!(nbytes <= MAX_QUEUE_BYTES, "queued_bytes {nbytes} over cap");
+        assert!(n < 40, "byte cap did not engage (n={n})");
+        with_session(|s| s.reset(SessionState::Idle));
+    }
+
+    #[test]
+    fn local_send_reports_queue_full() {
+        // EV-055: local Send into a full queue must fail loudly
+        // with DPERR_QUEUEFULL instead of growing memory.
+        let _g = session_test_guard();
+        with_session(|s| s.reset(SessionState::Hosting));
+        insert_player_with_id(1, "Host".to_string());
+        for _ in 0..MAX_QUEUE_MSGS {
+            enqueue_inbound(1, 1, 0, vec![1u8]);
+        }
+        let mut buf = [7u8; 4];
+        let (hr, _id) = send_impl_id(1, 1, 0, buf.as_mut_ptr() as *mut c_void, 4);
+        assert_eq!(hr, hresults::DPERR_QUEUEFULL.0);
+        with_session(|s| s.reset(SessionState::Idle));
     }
 }

@@ -1,0 +1,39 @@
+Phase 23 — bug hunt (EV-055): unbounded growth bounds
+Date: 2026-12-12. Method: systematic-debugging sweep of production
+Rust (unwrap/expect audit, slot state-guard audit, callback null
+checks, transport buffer bounds).
+
+CLEARED (no defect):
+- Production unwraps: CString::new on literals (enum_connections),
+  get_mut after contains_key under the session lock
+  (add/delete_player_to_group, add/delete_group_from_group),
+  queue.remove(pos).expect after position() in the same locked
+  closure (receive). All safe; catch_ffi backstops regardless.
+- EnumSessions/EnumPlayers/EnumGroups/EnumAddress callback NULL
+  checks present before transmute_copy on every path.
+- Mutating slots without Hosting/Joined guards key on existing
+  players/groups (INVALIDPLAYER/INVALIDGROUP in Idle); JOIN path
+  enforces dwMaxPlayers via can_add_player (peers map bounded too).
+- initialize_connection pre-Open is legitimate DP flow.
+
+DEFECT (fixed): inbound message queue unbounded.
+- session queue push_back (local Send path + enqueue_inbound) had
+  no cap: a flooding peer, or a local loop, whose messages the app
+  never Receives grows memory until OOM.
+- Fix: MAX_QUEUE_MSGS = 65535 (matches GetMessageQueue-reported
+  max), MAX_QUEUE_BYTES = 64 MiB (COMPATIBILITY-DECISION; oracle
+  internal byte limit unmeasured). queued_bytes tracked O(1) at
+  every push/remove/reset. Local Send fails DPERR_QUEUEFULL
+  (0x88770162, INFERRED from dplay.h — oracle return still to be
+  probed); inbound excess dropped newest-first.
+- Red-first tests: inbound_queue_is_capped,
+  local_send_reports_queue_full (host). Workspace green, clippy 0.
+
+DEFECT (fixed, same class): discovery responder collection.
+- discover() deduped by source address but had no count cap;
+  spoofed-source ANNOUNCE flood in the window could grow the
+  result vec. Cap: 64 distinct responders.
+
+Follow-up (next oracle differential): probe Microsoft queue-full
+return + effective queue byte limit via a fill-to-full harness
+check; adjust DPERR_QUEUEFULL/byte cap if observed differently.

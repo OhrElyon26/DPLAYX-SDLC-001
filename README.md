@@ -97,7 +97,7 @@ All executed on **2026-12-12** (Linux Codespace → cargo-xwin → Wine 9.0, plu
 | Real-Windows CI (native tests, MSVC build, smoke, nettest, registration) | ✅ green — latest runs recorded in DOC-018 (EV-035…054) |
 | Clean-copy build from tracked files only | ✅ exit 0 |
 
-🔏 Prebuilt DLL SHA-256: `dplayx.dll` (cargo-xwin) `2e99537773b6412449fd5592c9a704312b8f57d827e901bfbedd71914b729902` · `dplayx-windows-native.dll` (CI MSVC, run 48985296305) `d53ba500a21ea11a6c156b7d5cfbc7a788995873d64d5e1f1d35337a35943845`
+🔏 Prebuilt DLL SHA-256: `dplayx.dll` (cargo-xwin) `4cc5a1c1d9e91c877c0141c1902fed77605f26fe011a2fb84d4a5997ff46a1a2` · `dplayx-windows-native.dll` (CI MSVC, run 48985296305) `d53ba500a21ea11a6c156b7d5cfbc7a788995873d64d5e1f1d35337a35943845`
 
 Full evidence trail: **EV-001 … EV-054** in [`docs/DOC-018-evidence-register.md`](docs/DOC-018-evidence-register.md) · test logs & harnesses in [`evidence/tests/`](evidence/tests/)
 
