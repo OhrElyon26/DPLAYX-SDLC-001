@@ -72,3 +72,10 @@ NETTEST FLAKE (run 48982222598): client missed the single pong on
 windows-latest (host log ok=true, pong sent). Wine repro passed.
 Hardened (EV-053): host answers every ping and lingers ~90 s win;
 client retries ping 3x15 s. Test-only change.
+
+POSTSCRIPT (run 48985296305, EV-054 build): oracle-smoke reached
+66/68 checks (s3 Open succeeded this run; the earlier crash is
+intermittent on the reference). EV-054 values PASS on Microsoft
+too: slot19 preopen/badid 0x88770096, slot21 size=30, slot16
+size=28. Ours 68/68 FAILS=0 on the oracle PC. Perf-oracle
+create_destroy again ~108 ms/op (107895 us/op).

@@ -114,10 +114,11 @@ behavior; “Pending” = needs the stated evidence/environment.
     (0x80040154, interactive and service) and SysWOW64 file swap is
     denied by TrustedInstaller ACLs — activation-on-oracle remains
     unexecuted (EV-052).
-19. The differential harness reaches 46/68 checks on the Microsoft
-    DLL before it crashes at a second in-process Open(CREATE)
-    (s3); later checks (chat/queue/cancel/secure-open) have oracle
-    evidence only from catalogue/field reports, not this run (EV-054).
+19. The differential harness on the Microsoft DLL reached 46/68
+    checks in run 48984512217 (crash at a second in-process
+    Open(CREATE), s3) and 66/68 in run 48985296305; later checks
+    (chat/queue/cancel/secure-open) have oracle evidence only from
+    catalogue/field reports if a given run stops early (EV-054).
 
 ## Explicitly not limitations (verified behavior retained)
 
