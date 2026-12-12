@@ -17,10 +17,12 @@ unsafe extern "system" {
 
 type CreateFn = unsafe extern "system" fn(*const u8, *mut *mut u8, *mut u8) -> u32;
 
-/// DPSPGUID_MODEM in on-memory GUID layout (matches winetest-main).
-/// Passing NULL instead fails on the Microsoft runtime with
-/// E_INVALIDARG (oracle run EV-052) while ours accepts NULL —
-/// the perf harness uses the provider GUID both accept.
+/// DPSPGUID_TCPIP in on-memory GUID layout (matches winetest-main).
+/// Passing NULL fails on the Microsoft runtime with E_INVALIDARG
+/// and MODEM fails there with DPERR_UNAVAILABLE when no MODEM SP
+/// is installed (oracle run EV-052) — TCP/IP is the provider both
+/// runtimes accept. Ours also accepts NULL/MODEM (documented
+/// divergence candidates for the differential report).
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct G {
@@ -29,11 +31,11 @@ struct G {
     d3: u16,
     d4: [u8; 8],
 }
-const MODEM: G = G {
-    d1: 0x44ea_a760,
-    d2: 0xcb68,
+const TCPIP: G = G {
+    d1: 0x36e9_5ee0,
+    d2: 0x8577,
     d3: 0x11cf,
-    d4: [0x9c, 0x4e, 0x00, 0xa0, 0xc9, 0x05, 0x42, 0x5e],
+    d4: [0x96, 0x0c, 0x00, 0x80, 0xc7, 0x53, 0x4e, 0x82],
 };
 type OpenFn = unsafe extern "system" fn(*mut u8, *mut u8, u32) -> u32;
 type CreatePlayerFn =
@@ -80,7 +82,7 @@ fn main() {
         let create: CreateFn =
             std::mem::transmute(GetProcAddress(dll, b"DirectPlayCreate\0".as_ptr()));
         let mut obj: *mut u8 = std::ptr::null_mut();
-        let hr = create(&MODEM as *const G as *const u8, &mut obj, std::ptr::null_mut());
+        let hr = create(&TCPIP as *const G as *const u8, &mut obj, std::ptr::null_mut());
         if hr != 0 || obj.is_null() {
             println!("PERF_FAIL DirectPlayCreate hr={hr:#x}");
             std::process::exit(1);

@@ -167,8 +167,8 @@ jobs:
           $ohash = (Get-FileHash $oracle -Algorithm SHA256).Hash
           Write-Host "ORACLE_SHA256 $ohash"
           Copy-Item .\oracle-work\target\i686-pc-windows-msvc\release\dplayx.dll .\ours-dplayx.dll -Force
-          & .\oracle-work\winetest.exe C:\Windows\System32\dplayx.dll > oracle-smoke.txt 2>&1
-          & .\oracle-work\winetest.exe .\ours-dplayx.dll > ours-smoke.txt 2>&1
+          & .\oracle-work\winetest.exe C:\Windows\System32\dplayx.dll tcpip > oracle-smoke.txt 2>&1
+          & .\oracle-work\winetest.exe .\ours-dplayx.dll tcpip > ours-smoke.txt 2>&1
           function NormLines($file) {
             Get-Content $file | Where-Object { $_ -match '^CHECK ' } | ForEach-Object { (($_ -replace '0x[0-9a-fA-F]+','0x#') -replace '\d+','#') } | Sort-Object
           }
@@ -184,12 +184,15 @@ jobs:
           Get-Content .\perf-oracle.txt
           Get-Content .\perf-ours.txt
           $dllAbs = (Resolve-Path .\ours-dplayx.dll).Path
-          & C:\Windows\SysWOW64\regsvr32.exe /s $dllAbs > activation-regsvr.txt 2>&1
-          Write-Host "REGSVR_REGISTER_EXIT $LASTEXITCODE"
+          & C:\Windows\SysWOW64\reg.exe query 'HKLM\Software\Classes\CLSID\{D1EB6D20-8923-11D0-9D97-00A0C90A43CB}\InprocServer32' > activation-reg.txt 2>&1
+          & .\oracle-work\regtest.exe $dllAbs hklm-install > activation-install.txt 2>&1
+          Write-Host "HKLM_INSTALL_EXIT $LASTEXITCODE"
+          & C:\Windows\SysWOW64\reg.exe query 'HKLM\Software\Classes\CLSID\{D1EB6D20-8923-11D0-9D97-00A0C90A43CB}\InprocServer32' >> activation-reg.txt 2>&1
           & .\oracle-work\comtest.exe > activation-comtest.txt 2>&1
           Get-Content .\activation-comtest.txt
-          & C:\Windows\SysWOW64\regsvr32.exe /u /s $dllAbs > activation-unregsvr.txt 2>&1
-          Write-Host "REGSVR_UNREGISTER_EXIT $LASTEXITCODE"
+          & .\oracle-work\regtest.exe $dllAbs hklm-restore > activation-restore.txt 2>&1
+          Write-Host "HKLM_RESTORE_EXIT $LASTEXITCODE"
+          & C:\Windows\SysWOW64\reg.exe query 'HKLM\Software\Classes\CLSID\{D1EB6D20-8923-11D0-9D97-00A0C90A43CB}\InprocServer32' >> activation-reg.txt 2>&1
           Write-Host ORACLE_JOB_DONE
           exit 0
 
@@ -205,5 +208,6 @@ jobs:
             perf-oracle.txt
             perf-ours.txt
             activation-comtest.txt
-            activation-regsvr.txt
+            activation-reg.txt
+            activation-install.txt
           if-no-files-found: warn
