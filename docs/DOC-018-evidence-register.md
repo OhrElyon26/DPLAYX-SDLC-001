@@ -2,7 +2,7 @@
 
 Document ID: DPLAYX-SDLC-001 / DOC-018
 Version: 0.1 (seeded at G1 from the historical archives; classifications per Blueprint §6.3)
-Status: Living register — entries EV-001..047 carry executed evidence (host / Wine / real-Windows CI as classified per entry, 2026-12-12). No entry supports a gate without its recorded provenance (§6.2 rule at end of file).
+Status: Living register — entries EV-001..051 carry executed evidence (host / Wine / real-Windows CI as classified per entry, 2026-12-12). No entry supports a gate without its recorded provenance (§6.2 rule at end of file).
 
 Classifications: DOCUMENTED = authoritative specification · OBSERVED = reproduced against an original runtime with a repeatable experiment · INFERRED = derived from disassembly/indirect evidence · COMPATIBILITY-DECISION = deliberately selected behavior with rationale · UNKNOWN = insufficient evidence.
 

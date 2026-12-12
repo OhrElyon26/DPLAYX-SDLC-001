@@ -40,7 +40,7 @@ Approved blueprint: [`docs/DPLAYX-SDLC-001-blueprint-v1.0.md`](docs/DPLAYX-SDLC-
 - 🎛️ **Complete DP4A surface** — session/player/group lifecycle, FIFO messaging with `SendEx` message IDs and cancellation, connection settings, chat messages, secure open, QI identity across the DP4 family, and a working COM class factory.
 - 🛋️ **Lobby object** — `QueryInterface` for the lobby family plus a real slot-5 `EnumAddress` chunk-walk. (Slots beyond 18 are inventoried with UNKNOWN arity in [`evidence/interfaces/lobby-catalogue.*`](evidence/interfaces/lobby-catalogue.json).)
 - 🌐 **Phase 11 UDP transport** — host listener on port **47747**, broadcast discovery, JOIN with host-assigned player IDs and **session-password enforcement**, MSG routing between processes (host-relayed). Wire format documented in [`evidence/interfaces/udp-protocol.md`](evidence/interfaces/udp-protocol.md).
-- 🔐 **FFI safety guards** — panic containment at the ABI boundary (`catch_ffi` → `DPERR_EXCEPTION`), null-checked buffer helpers, checked address builders, aggregation rejection, NULL-callback guards, fallible ID allocation, refcount-aware `DllCanUnloadNow`.
+- 🔐 **FFI safety guards** — panic containment at the ABI boundary (`catch_ffi` → `DPERR_EXCEPTION`), null-checked buffer helpers, checked address builders, aggregation rejection, NULL-callback guards, fallible ID allocation, host-aware `DPCAPS_ISHOST`, refcount-aware `DllCanUnloadNow`.
 - 🪟 **Clean load on stock Windows** — statically linked CRT (no VC++ redistributable needed); `DllRegisterServer`/`DllUnregisterServer` lifecycle verified on real Windows CI.
 
 ### 🔌 DLL Exports (oracle order)
@@ -89,17 +89,17 @@ All executed on **2026-12-12** (Linux Codespace → cargo-xwin → Wine 9.0, plu
 
 | Check | Result |
 |---|---|
-| `cargo test --workspace` | ✅ exit 0 (com-runtime 29 tests, dplayx 5, others) |
+| `cargo test --workspace` | ✅ exit 0 (com-runtime 32 tests, dplayx 5, others) |
 | `cargo clippy --workspace --all-targets` | ✅ 0 warnings |
 | `cargo fmt --all --check` | ✅ clean |
 | Wine smoke (debug + release DLL) | ✅ **65/65 PASS** |
 | Two-process networking (discover → join → ping/pong) | ✅ both processes exit 0 (Wine + real Windows CI) |
-| Real-Windows CI (native tests, MSVC build, smoke, nettest, registration) | ✅ green — latest runs recorded in DOC-018 (EV-035…048) |
+| Real-Windows CI (native tests, MSVC build, smoke, nettest, registration) | ✅ green — latest runs recorded in DOC-018 (EV-035…051) |
 | Clean-copy build from tracked files only | ✅ exit 0 |
 
-🔏 Prebuilt DLL SHA-256: `dplayx.dll` (cargo-xwin) `0a1d0631f72ef30a94757dadd33f119e259333d38fa43bbfbf9a279a2ad8dd9c` · `dplayx-windows-native.dll` (CI MSVC, run 48964564809) `4373d031da04bce702aceba997f72727a5b9968801b4f6f468c9b906613df1ce`
+🔏 Prebuilt DLL SHA-256: `dplayx.dll` (cargo-xwin) `c11fb523bc5a342646dcbee516bd23f9161c0e38eb6ea2fa0ce952668882ba2b` · `dplayx-windows-native.dll` (CI MSVC, run 48976179624) `400cdc83cd94989aa6f1b349273dacc81e2c37967e5f219823ab45a7ff12c91a`
 
-Full evidence trail: **EV-001 … EV-048** in [`docs/DOC-018-evidence-register.md`](docs/DOC-018-evidence-register.md) · test logs & harnesses in [`evidence/tests/`](evidence/tests/)
+Full evidence trail: **EV-001 … EV-051** in [`docs/DOC-018-evidence-register.md`](docs/DOC-018-evidence-register.md) · test logs & harnesses in [`evidence/tests/`](evidence/tests/)
 
 ---
 
@@ -147,12 +147,12 @@ This is a **Beta** (terminal-complete per **DEC-006**) — the maximum stage rea
 | [`DOC-006`](docs/DOC-006-com-abi-interface-control-document.md) | COM/ABI interface control |
 | [`DOC-012`](docs/DOC-012-requirements-traceability-matrix.md) | Traceability matrix (RTM) |
 | [`DOC-016`](docs/DOC-016-risk-register.md) | Risk register (R-001…R-018) |
-| [`DOC-018`](docs/DOC-018-evidence-register.md) | Evidence register (EV-001…EV-048) |
+| [`DOC-018`](docs/DOC-018-evidence-register.md) | Evidence register (EV-001…EV-051) |
 | [`DOC-019`](docs/DOC-019-compatibility-matrix.md) | Compatibility matrix (environments, surfaces, §18.2 status) |
 | [`DOC-020`](docs/DOC-020-known-limitations-register.md) | Known limitations register |
 | [`decision-log`](docs/decision-log.md) | DEC-001…DEC-007 |
 
-🧹 Historical zip archives were **reference evidence only** (DEC-002) — their C++ code was never copied into this Rust implementation. The extracted knowledge lives on as the catalogues under `evidence/`; the zips themselves were removed from the repo (commit `6e09a47`) and remain recoverable from git history (`be71de2`).
+🧹 Historical zip archives were **reference evidence only** (DEC-002) — their C++ code was never copied into this Rust implementation. The extracted knowledge lives on as the catalogues under `evidence/`; the archives themselves are not in this repo (git history was collapsed to a single commit on 2026-12-12).
 
 ---
 
