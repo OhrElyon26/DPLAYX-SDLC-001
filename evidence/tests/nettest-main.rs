@@ -114,10 +114,32 @@ fn main() {
         let hr = unsafe { cp(obj, &mut pid, nm.as_mut_ptr() as *mut u8, std::ptr::null_mut(), std::ptr::null_mut(), 0, 0) };
         println!("HOST_PLAYER hr={hr:#x} id={pid}");
         println!("HOST_READY");
-        let ok = poll_for(recv_fn, obj, "ping-from-client", 90);
-        if ok {
-            let hr = unsafe { send_fn(obj, pid, 2, 0, b"pong-from-host".as_ptr() as *mut u8, 14) };
-            println!("HOST_SENT hr={hr:#x}");
+        // EV-053: stay alive for a window and answer EVERY ping —
+        // a single lost UDP pong on a loaded CI VM previously
+        // failed the whole run (48982222598). Client retries too.
+        let mut ok = false;
+        let mut idle = 0u32;
+        for _ in 0..1800 {
+            if ok && idle > 40 {
+                break;
+            }
+            idle += 1;
+            let mut from: u32 = 0;
+            let mut to: u32 = 0;
+            let mut buf = vec![0u8; 256];
+            let mut sz: u32 = 256;
+            let hr = unsafe { recv_fn(obj, &mut from, &mut to, 0, buf.as_mut_ptr(), &mut sz) };
+            if hr == 0 {
+                let s = String::from_utf8_lossy(&buf[..sz as usize]).into_owned();
+                println!("GOT from={from} to={to} data={s}");
+                if s == "ping-from-client" {
+                    ok = true;
+                    idle = 0;
+                    let hr = unsafe { send_fn(obj, pid, from, 0, b"pong-from-host".as_ptr() as *mut u8, 14) };
+                    println!("HOST_SENT hr={hr:#x}");
+                }
+            }
+            unsafe { Sleep(50) };
         }
         unsafe { close_fn(obj) };
         println!("HOST_DONE ok={ok}");
@@ -140,9 +162,17 @@ fn main() {
         let mut pid: u32 = 0;
         let hr = unsafe { cp(obj, &mut pid, nm.as_mut_ptr() as *mut u8, std::ptr::null_mut(), std::ptr::null_mut(), 0, 0) };
         println!("CLIENT_PLAYER hr={hr:#x} id={pid}");
-        let hr = unsafe { send_fn(obj, pid, 1, 0, b"ping-from-client".as_ptr() as *mut u8, 16) };
-        println!("CLIENT_SENT hr={hr:#x}");
-        let ok = poll_for(recv_fn, obj, "pong-from-host", 45);
+        // EV-053: retry the ping up to 3x (15s window each) so one
+        // lost packet cannot fail the run; host answers every ping.
+        let mut ok = false;
+        for attempt in 1..=3 {
+            let hr = unsafe { send_fn(obj, pid, 1, 0, b"ping-from-client".as_ptr() as *mut u8, 16) };
+            println!("CLIENT_SENT attempt={attempt} hr={hr:#x}");
+            if poll_for(recv_fn, obj, "pong-from-host", 15) {
+                ok = true;
+                break;
+            }
+        }
         unsafe { close_fn(obj) };
         println!("CLIENT_DONE ok={ok}");
         std::process::exit(if ok && found { 0 } else { 3 });
