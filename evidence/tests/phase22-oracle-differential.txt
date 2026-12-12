@@ -1,0 +1,74 @@
+Phase 22 — oracle differential + performance baselines (EV-052..054)
+Date: 2026-12-12. Runs: 48981634740 (first full oracle differential),
+48982222598 (nettest flake; hardened, EV-053), 48984512217 (full
+differential after QI-switch + nonzero desc GUIDs). Machine: user's
+self-hosted Windows PC, runner label "oracle" (service, session 0;
+interactive desktop spot-checks by the owner 2026-12-12).
+Reference DLL: C:\Windows\SysWOW64\dplayx.dll
+SHA256 32C9CA064999D8A87CAB3EE4AA2D9566278D254326A7EFAED8D33E6A44170759.
+Provider: TCP/IP (MODEM SP absent: DPERR_UNAVAILABLE at create;
+NULL GUID rejected E_INVALIDARG by Microsoft, accepted by ours).
+
+INFRASTRUCTURE FINDINGS (oracle job, .github/workflows/windows-native-test.yml)
+- Runner PowerShell policy Restricted -> cmd pre-step sets RemoteSigned.
+- Artifact transfer: actions/download-artifact@v4 (manual API = 401
+  from self-hosted token even with permissions: actions: read).
+- Microsoft Open(CREATE) CRASHES unless the caller (a) CoInitializes
+  and (b) QIs to IID_IDirectPlay4A and calls through that pointer,
+  and (c) sets nonzero guidInstance/guidApplication in the desc.
+  Zero GUIDs crashed Open both in session 0 and interactively.
+  Harness fixes applied (winetest/perf): CoInitialize via ole32,
+  QI-switch to 4A pointer, nonzero desc GUIDs.
+- COM activation of the Microsoft DLL fails on this machine even
+  interactively (CoCreateInstance CLSID_DirectPlay -> 0x80040154,
+  CoGetClassObject INPROC -> 0x80040154) — machine image issue,
+  independent of our DLL. File-swap of SysWOW64\dplayx.dll denied
+  (TrustedInstaller ACL) even as SYSTEM; oracle file untouched.
+  Our own activation remains proven via registration lifecycle +
+  direct factory on genuine Windows CI (EV-038).
+
+DIFFERENTIAL (winetest 68 checks; ours FAILS=0, oracle 46 checks
+recorded then oracle crashes at s3 second Open(CREATE) in-process —
+recorded as oracle-environment limit, not an ours defect):
+Fixed in ours from oracle observations:
+- slot18 nonexistent id -> DPERR_INVALIDPLAYER 0x88770096 (EV-053).
+- slot19 nonexistent id -> DPERR_INVALIDPLAYER via 4A pointer
+  (EV-054; EV-053 base-pointer value 0x88770005 superseded).
+  Existence precedes dwSize validation (bad-size probe also 96).
+- GetPlayerName/GetGroupName required size counts BOTH short and
+  long strings, both written: "Tester" 30, "Alpha" 28 (EV-054).
+Documented divergences (kept, rationale in DOC-020):
+- QI identity: Microsoft returns distinct subobject pointers and
+  per-interface refcounts (AddRef=3 after two QIs); ours is a
+  singleton with identity QI. Harness identity checks FAIL on
+  oracle by design of the reference, PASS on ours.
+- DPID allocation: Microsoft large ids (3745505, 3745506, groups
+  3750835...); ours sequential 1,2,3,4. Games must not assume.
+- GetPlayerAddress blob: Microsoft real TCP/IP 142 bytes; ours
+  catalogue 105-byte MODEM-form blob (LIM-06 family).
+- DPCAPS: Microsoft TCP/IP caps dwMaxBufferSize=0xFFC7; ours
+  catalogue u32::MAX (EV-016). Ours transport caps at 65490 anyway.
+- slot18 pre-Open bad id via 4A ptr: Microsoft E_NOTIMPL; ours
+  DPERR_INVALIDPLAYER. Games call post-Open.
+- slot14 GetCaps(NULL): Microsoft E_INVALIDARG, size untouched;
+  ours writes 40 + BUFFERTOOSMALL (EV-050 contract from catalogue;
+  SHC field evidence sided with ours).
+- slot13 EnumSessions(NULL desc): Microsoft E_INVALIDARG; ours
+  enumerates the hosted session.
+- slot17 message count after local Send: Microsoft 3 (system
+  messages counted); ours 1 (app messages only).
+
+PERF BASELINES (same PC, run 48984512217, perf.exe; us/op):
+op                  ours      Microsoft   note
+send_recv_small     1.79      0.70        oracle Receive misses
+                                        (async SP delivery) ok=false
+enum_players        0.79      1.18        comparable
+create_destroy      2.19      107989      oracle ~108 ms/player
+send_recv_1k        2.69      3.50        oracle Receive misses
+PERF_DONE ok=true both. Baselines recorded for PERF-001/002
+(Draft—partial: single machine, TCP/IP SP, loopback).
+
+NETTEST FLAKE (run 48982222598): client missed the single pong on
+windows-latest (host log ok=true, pong sent). Wine repro passed.
+Hardened (EV-053): host answers every ping and lingers ~90 s win;
+client retries ping 3x15 s. Test-only change.

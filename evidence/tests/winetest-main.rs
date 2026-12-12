@@ -171,11 +171,12 @@ fn main() {
         let s19: Slot19Fn = slot(obj, 19);
         let mut caps = [0u32; 10];
         caps[0] = 40;
-        // EV-053 (oracle differential): GetPlayerCaps for a
-        // nonexistent player pre-Open returns 0x88770005 on the
-        // Microsoft runtime (existence precedes dwSize validation).
+        // EV-054 (oracle differential): GetPlayerCaps for a
+        // nonexistent player through the IID4A pointer returns
+        // DPERR_INVALIDPLAYER on the Microsoft runtime (existence
+        // precedes dwSize validation).
         let hr = s19(obj, 1, caps.as_mut_ptr(), 0);
-        check(&format!("slot19 preopen hr={hr:#010x}"), hr == 0x88770005);
+        check(&format!("slot19 preopen hr={hr:#010x}"), hr == 0x88770096);
 
         let s14: Slot14Fn = slot(obj, 14);
         let mut sz: u32 = 0;
@@ -266,15 +267,15 @@ fn main() {
         let hr = s19(obj, pid1, caps2.as_mut_ptr(), 0);
         check(&format!("slot19 badsize hr={hr:#010x}"), hr == 0x80070057);
         let hr = s19(obj, 999, caps.as_mut_ptr(), 0);
-        check(&format!("slot19 badid hr={hr:#010x}"), hr == 0x88770005);
+        check(&format!("slot19 badid hr={hr:#010x}"), hr == 0x88770096);
         let gpn: GetPlayerNameFn = slot(obj, 21);
         let mut nsize: u32 = 0;
         let hr = gpn(obj, pid1, std::ptr::null_mut(), &mut nsize);
-        check(&format!("slot21 probe hr={hr:#010x} size={nsize}"), hr == 0x8877001e && nsize == 23);
+        check(&format!("slot21 probe hr={hr:#010x} size={nsize}"), hr == 0x8877001e && nsize == 30);
         let mut nbuf = vec![0u8; 64];
         nsize = 64;
         let hr = gpn(obj, pid1, nbuf.as_mut_ptr(), &mut nsize);
-        check(&format!("slot21 fetch hr={hr:#x} size={nsize}"), hr == 0 && nsize == 23 && &nbuf[16..22] == b"Tester");
+        check(&format!("slot21 fetch hr={hr:#x} size={nsize}"), hr == 0 && nsize == 30 && &nbuf[16..22] == b"Tester");
         ENUM_COUNT.store(0, Ordering::SeqCst);
         let ep: EnumPlayersFn = slot(obj, 12);
         let hr = ep(obj, std::ptr::null(), enum_players_cb as *mut u8, std::ptr::null_mut(), 0);
@@ -436,7 +437,7 @@ fn main() {
         gnsz = 64;
         let hrf = ggn(obj, gid, gnbuf.as_mut_ptr(), &mut gnsz);
         check(&format!("slot16 GetGroupName probe={hrp:#x} fetch={hrf:#x} size={gnsz}"),
-            hrp == 0x8877001e && hrf == 0 && gnsz == 22 && &gnbuf[16..21] == b"Alpha");
+            hrp == 0x8877001e && hrf == 0 && gnsz == 28 && &gnbuf[16..21] == b"Alpha");
         SESSION_COUNT.store(0, Ordering::SeqCst);
         let es: EnumSessionsFn = slot(obj, 13);
         let hr = es(obj, std::ptr::null_mut(), 0, enum_sessions_cb as *mut u8, std::ptr::null_mut(), 0);

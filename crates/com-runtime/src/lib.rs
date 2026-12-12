@@ -323,12 +323,14 @@ pub unsafe extern "system" fn get_player_caps(
 }
 
 unsafe fn get_player_caps_impl(_this: *mut c_void, id: u32, caps: *mut DpCaps, flags: u32) -> u32 {
-    // EV-053 (oracle differential, TEST-002): nonexistent player
-    // returns 0x88770005 on the Microsoft runtime (observed pre-Open
-    // and for the bad-size probe, so existence precedes dwSize
-    // validation). Catalogue name for the value: DPERR_ALREADYINITIALIZED.
+    // EV-054 (oracle differential, run 48984512217): through the
+    // IID4A pointer games actually use, Microsoft returns
+    // DPERR_INVALIDPLAYER (0x88770096) for nonexistent ids, both
+    // pre-Open and with a bad dwSize — existence precedes size
+    // validation. (The base create pointer returned 0x88770005
+    // pre-Open; EV-053 matched that. The 4A-pointer value wins.)
     if !session::player_exists(id) {
-        return hresults::DPERR_ALREADYINITIALIZED.0;
+        return hresults::DPERR_INVALIDPLAYER.0;
     }
     if caps.is_null() || (flags & !1) != 0 {
         return HResult::E_INVALIDARG.0;

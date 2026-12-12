@@ -369,7 +369,8 @@ unsafe fn get_player_name_impl(
     let Some(pname) = found else {
         return hresults::DPERR_INVALIDPLAYER.0;
     };
-    let required = 16 + pname.len() + 1;
+    // EV-054: size counts both short and long names (see write_dpname).
+    let required = 16 + 2 * (pname.len() + 1);
     if data.is_null() || (have as usize) < required {
         unsafe { write_u32(size, required as u32) };
         return hresults::DPERR_BUFFERTOOSMALL.0;
@@ -379,9 +380,15 @@ unsafe fn get_player_name_impl(
         std::ptr::write_unaligned(base as *mut u32, 16);
         std::ptr::write_unaligned(base.add(4) as *mut u32, 0);
         std::ptr::write_unaligned(base.add(8) as *mut usize, base as usize + 16);
-        std::ptr::write_unaligned(base.add(12) as *mut usize, base as usize + 16);
+        std::ptr::write_unaligned(
+            base.add(12) as *mut usize,
+            base as usize + 16 + pname.len() + 1,
+        );
         std::ptr::copy_nonoverlapping(pname.as_ptr(), base.add(16), pname.len());
         *base.add(16 + pname.len()) = 0;
+        let long_off = 16 + pname.len() + 1;
+        std::ptr::copy_nonoverlapping(pname.as_ptr(), base.add(long_off), pname.len());
+        *base.add(long_off + pname.len()) = 0;
         write_u32(size, required as u32);
     }
     HResult::S_OK.0
@@ -683,7 +690,10 @@ unsafe fn probe_or_copy(data: *mut c_void, size: *mut u32, payload: &[u8]) -> u3
 /// Shared DPNAME+inline-string writer for GetPlayerName/GetGroupName.
 /// # Safety: same contract as `probe_or_copy`.
 unsafe fn write_dpname(data: *mut c_void, size: *mut u32, pname: &str) -> u32 {
-    let required = 16 + pname.len() + 1;
+    // EV-054 (oracle differential): required size counts BOTH the
+    // short and long name strings ("Tester" -> 30, "Alpha" -> 28
+    // on Microsoft's runtime); both are written.
+    let required = 16 + 2 * (pname.len() + 1);
     let have = unsafe { read_u32(size) }.unwrap_or(0);
     if data.is_null() || (have as usize) < required {
         unsafe { write_u32(size, required as u32) };
@@ -694,9 +704,15 @@ unsafe fn write_dpname(data: *mut c_void, size: *mut u32, pname: &str) -> u32 {
         std::ptr::write_unaligned(base as *mut u32, 16);
         std::ptr::write_unaligned(base.add(4) as *mut u32, 0);
         std::ptr::write_unaligned(base.add(8) as *mut usize, base as usize + 16);
-        std::ptr::write_unaligned(base.add(12) as *mut usize, base as usize + 16);
+        std::ptr::write_unaligned(
+            base.add(12) as *mut usize,
+            base as usize + 16 + pname.len() + 1,
+        );
         std::ptr::copy_nonoverlapping(pname.as_ptr(), base.add(16), pname.len());
         *base.add(16 + pname.len()) = 0;
+        let long_off = 16 + pname.len() + 1;
+        std::ptr::copy_nonoverlapping(pname.as_ptr(), base.add(long_off), pname.len());
+        *base.add(long_off + pname.len()) = 0;
         write_u32(size, required as u32);
     }
     HResult::S_OK.0
@@ -2553,10 +2569,11 @@ mod tests {
 
     #[test]
     fn get_player_caps_rejects_unknown_player() {
-        // EV-053 (oracle differential TEST-002): Microsoft returns
-        // 0x88770005 for nonexistent player ids (observed pre-Open on
-        // the oracle runner; existence precedes dwSize validation,
-        // proven by the bad-size probe also returning 0x88770005).
+        // EV-054 (oracle differential TEST-002, run 48984512217):
+        // through the IID4A pointer Microsoft returns
+        // DPERR_INVALIDPLAYER for nonexistent ids, pre-Open and
+        // with a bad dwSize (existence precedes dwSize validation).
+        // Supersedes the EV-053 base-pointer 0x88770005 observation.
         let _g = session_test_guard();
         with_session(|s| s.reset(SessionState::Idle));
         let mut caps = crate::DpCaps {
@@ -2572,7 +2589,7 @@ mod tests {
             dw_timeout: 0,
         };
         let hr = unsafe { crate::get_player_caps_impl(std::ptr::null_mut(), 999, &mut caps, 0) };
-        assert_eq!(hr, hresults::DPERR_ALREADYINITIALIZED.0);
+        assert_eq!(hr, hresults::DPERR_INVALIDPLAYER.0);
         with_session(|s| s.reset(SessionState::Hosting));
         insert_player_with_id(1, "Host".to_string());
         let hr = unsafe { crate::get_player_caps_impl(std::ptr::null_mut(), 1, &mut caps, 0) };

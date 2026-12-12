@@ -29,8 +29,8 @@ Approved blueprint: [`docs/DPLAYX-SDLC-001-blueprint-v1.0.md`](docs/DPLAYX-SDLC-
 | 🎛️ IDirectPlay4A — all 53 slots | ✅ Implemented, **0 stubs** |
 | 🛋️ Lobby object | ✅ QI family + `EnumAddress` |
 | 🌐 UDP transport "DPX1" | ✅ Two-process ping/pong; session-password JOIN gate |
-| 🧪 Wine smoke suite | ✅ **65/65 PASS** |
-| 🪟 Real-Windows verification | ⚠️ CI-verified (tests/smoke/nettest/registration); oracle differential + clean-machine activation + perf baselines still pending |
+| 🧪 Wine smoke suite | ✅ **68/68 PASS** |
+| 🪟 Real-Windows verification | ✅ CI-verified (tests/smoke/nettest/registration) + oracle differential & perf baselines executed on a self-hosted Windows PC vs Microsoft's DLL (EV-052..054); clean-machine activation still pending |
 | 🎱 DirectPlay 8 | ⏳ Out of scope — declared Unsupported (DEC-007), inventoried only |
 
 ---
@@ -92,14 +92,14 @@ All executed on **2026-12-12** (Linux Codespace → cargo-xwin → Wine 9.0, plu
 | `cargo test --workspace` | ✅ exit 0 (com-runtime 32 tests, dplayx 5, others) |
 | `cargo clippy --workspace --all-targets` | ✅ 0 warnings |
 | `cargo fmt --all --check` | ✅ clean |
-| Wine smoke (debug + release DLL) | ✅ **65/65 PASS** |
+| Wine smoke (debug + release DLL) | ✅ **68/68 PASS** |
 | Two-process networking (discover → join → ping/pong) | ✅ both processes exit 0 (Wine + real Windows CI) |
-| Real-Windows CI (native tests, MSVC build, smoke, nettest, registration) | ✅ green — latest runs recorded in DOC-018 (EV-035…051) |
+| Real-Windows CI (native tests, MSVC build, smoke, nettest, registration) | ✅ green — latest runs recorded in DOC-018 (EV-035…054) |
 | Clean-copy build from tracked files only | ✅ exit 0 |
 
-🔏 Prebuilt DLL SHA-256: `dplayx.dll` (cargo-xwin) `c11fb523bc5a342646dcbee516bd23f9161c0e38eb6ea2fa0ce952668882ba2b` · `dplayx-windows-native.dll` (CI MSVC, run 48976179624) `400cdc83cd94989aa6f1b349273dacc81e2c37967e5f219823ab45a7ff12c91a`
+🔏 Prebuilt DLL SHA-256: `dplayx.dll` (cargo-xwin) `2e99537773b6412449fd5592c9a704312b8f57d827e901bfbedd71914b729902` · `dplayx-windows-native.dll` (CI MSVC, run 48976179624) `400cdc83cd94989aa6f1b349273dacc81e2c37967e5f219823ab45a7ff12c91a`
 
-Full evidence trail: **EV-001 … EV-051** in [`docs/DOC-018-evidence-register.md`](docs/DOC-018-evidence-register.md) · test logs & harnesses in [`evidence/tests/`](evidence/tests/)
+Full evidence trail: **EV-001 … EV-054** in [`docs/DOC-018-evidence-register.md`](docs/DOC-018-evidence-register.md) · test logs & harnesses in [`evidence/tests/`](evidence/tests/)
 
 ---
 
@@ -125,7 +125,7 @@ Full evidence trail: **EV-001 … EV-051** in [`docs/DOC-018-evidence-register.m
 This is a **Beta** (terminal-complete per **DEC-006**) — the maximum stage reachable without a legacy Windows oracle environment. Full register: [`docs/DOC-020-known-limitations-register.md`](docs/DOC-020-known-limitations-register.md).
 
 - ⚠️ **Windows 10+ only** — Rust std imports `bcryptprimitives.dll` + `api-ms-win-core-synch` (LoadLibrary fails on Windows 7/8).
-- ❌ **No oracle differential yet** — real-Windows CI verifies our DLL natively, but no environment here has Microsoft's DLL + registered service providers for side-by-side comparison (gates G3/G9/G11/G13/G14/G16 remain open).
+- ⚠️ **Oracle differential executed** (EV-052..054): side-by-side runs on a self-hosted Windows PC vs Microsoft's DLL; remaining divergences are documented in DOC-020 items 17–19 (QI identity/refcount model, DPID allocation, provider-form caps/addresses, activation on the oracle machine). Gates G3/G9/G11/G13/G14/G16 remain open pending review.
 - ❌ **Clean-machine COM activation unproven** — registration lifecycle is CI-verified on real Windows; activation is blocked on the CI image by an orphaned HKLM registration + non-elevated token.
 - ❌ **DPX1 is not Microsoft-wire-compatible** — it's a documented Beta design decision; the native wire format remains UNKNOWN pending differential capture.
 - ❌ **No reliability/fragmentation/auth yet** — transport is unreliable UDP; oversized payloads (>65,490 B) return `DPERR_SENDTOOBIG` instead of fragmenting; no HMAC/token (DPX1 v2 scope).
@@ -147,7 +147,7 @@ This is a **Beta** (terminal-complete per **DEC-006**) — the maximum stage rea
 | [`DOC-006`](docs/DOC-006-com-abi-interface-control-document.md) | COM/ABI interface control |
 | [`DOC-012`](docs/DOC-012-requirements-traceability-matrix.md) | Traceability matrix (RTM) |
 | [`DOC-016`](docs/DOC-016-risk-register.md) | Risk register (R-001…R-018) |
-| [`DOC-018`](docs/DOC-018-evidence-register.md) | Evidence register (EV-001…EV-051) |
+| [`DOC-018`](docs/DOC-018-evidence-register.md) | Evidence register (EV-001…EV-054) |
 | [`DOC-019`](docs/DOC-019-compatibility-matrix.md) | Compatibility matrix (environments, surfaces, §18.2 status) |
 | [`DOC-020`](docs/DOC-020-known-limitations-register.md) | Known limitations register |
 | [`decision-log`](docs/decision-log.md) | DEC-001…DEC-007 |

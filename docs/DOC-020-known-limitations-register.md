@@ -96,6 +96,29 @@ behavior; “Pending” = needs the stated evidence/environment.
     files succeed and pass ordinal checks (EV-037); canonical
     artifact hashes are recorded per build instead.
 
+17. Oracle differential divergences retained (EV-052..054, phase22):
+    QI returns the singleton pointer with no per-interface refcount
+    (Microsoft: distinct subobjects); DPIDs sequential from 1
+    (Microsoft: large allocation ids); DPCAPS dwMaxBufferSize is
+    the catalogue u32::MAX (Microsoft TCP/IP SP reports 0xFFC7);
+    GetPlayerAddress returns the 105-byte catalogue blob
+    (Microsoft real TCP/IP blob is 142 bytes); slot18 pre-Open bad
+    id returns DPERR_INVALIDPLAYER (Microsoft 4A: E_NOTIMPL);
+    slot13 with NULL desc enumerates the hosted session (Microsoft:
+    E_INVALIDARG); slot17 counts application messages only
+    (Microsoft also counts system messages). These are recorded
+    COMPATIBILITY-DECISION candidates for the G13 review.
+18. COM activation via registry (CoCreateInstance) is proven only
+    via the registration lifecycle + direct factory on windows-latest
+    (EV-038); on the oracle PC it fails for the Microsoft DLL itself
+    (0x80040154, interactive and service) and SysWOW64 file swap is
+    denied by TrustedInstaller ACLs — activation-on-oracle remains
+    unexecuted (EV-052).
+19. The differential harness reaches 46/68 checks on the Microsoft
+    DLL before it crashes at a second in-process Open(CREATE)
+    (s3); later checks (chat/queue/cancel/secure-open) have oracle
+    evidence only from catalogue/field reports, not this run (EV-054).
+
 ## Explicitly not limitations (verified behavior retained)
 
 - Main-object Release returning 1 is the documented MO-02 archive
