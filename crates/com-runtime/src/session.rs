@@ -2095,6 +2095,13 @@ pub(crate) fn is_hosting() -> bool {
     with_session(|s| s.state == SessionState::Hosting)
 }
 
+/// Roster membership probe for slot18/19 player-existence semantics
+/// (oracle differential EV-053: Microsoft returns errors for
+/// nonexistent player ids instead of catalogue defaults).
+pub(crate) fn player_exists(id: u32) -> bool {
+    with_session(|s| s.players.contains_key(&id))
+}
+
 /// Truncate a remote-supplied name at the first NUL. Names arrive as
 /// length-prefixed wire bytes and may contain interior NULs; stored
 /// verbatim they read differently through C-string consumers
@@ -2520,6 +2527,59 @@ mod tests {
         // at all — the Wine smoke slot14 check caught that.)
         let hr = unsafe { crate::get_caps_impl(std::ptr::null_mut(), std::ptr::null_mut(), 0) };
         assert_eq!(hr, hresults::DPERR_BUFFERTOOSMALL.0);
+    }
+
+    #[test]
+    fn get_player_address_rejects_unknown_player() {
+        // EV-053 (oracle differential TEST-002): Microsoft returns
+        // DPERR_INVALIDPLAYER (0x88770096) for nonexistent ids
+        // (observed id=0 pre-Open on the self-hosted oracle runner)
+        // instead of the catalogue address blob.
+        let _g = session_test_guard();
+        with_session(|s| s.reset(SessionState::Idle));
+        let mut size: u32 = 0;
+        let hr = unsafe {
+            crate::get_player_address_impl(std::ptr::null_mut(), 0, std::ptr::null_mut(), &mut size)
+        };
+        assert_eq!(hr, hresults::DPERR_INVALIDPLAYER.0);
+        with_session(|s| s.reset(SessionState::Hosting));
+        insert_player_with_id(1, "Host".to_string());
+        let hr = unsafe {
+            crate::get_player_address_impl(std::ptr::null_mut(), 1, std::ptr::null_mut(), &mut size)
+        };
+        assert_eq!(hr, hresults::DPERR_BUFFERTOOSMALL.0);
+        assert_eq!(size, 105);
+    }
+
+    #[test]
+    fn get_player_caps_rejects_unknown_player() {
+        // EV-053 (oracle differential TEST-002): Microsoft returns
+        // 0x88770005 for nonexistent player ids (observed pre-Open on
+        // the oracle runner; existence precedes dwSize validation,
+        // proven by the bad-size probe also returning 0x88770005).
+        let _g = session_test_guard();
+        with_session(|s| s.reset(SessionState::Idle));
+        let mut caps = crate::DpCaps {
+            dw_size: 39,
+            dw_flags: 0,
+            dw_max_buffer_size: 0,
+            dw_max_queue_size: 0,
+            dw_max_players: 0,
+            dw_hundred_baud: 0,
+            dw_latency: 0,
+            dw_max_local_players: 0,
+            dw_header_length: 0,
+            dw_timeout: 0,
+        };
+        let hr = unsafe { crate::get_player_caps_impl(std::ptr::null_mut(), 999, &mut caps, 0) };
+        assert_eq!(hr, hresults::DPERR_ALREADYINITIALIZED.0);
+        with_session(|s| s.reset(SessionState::Hosting));
+        insert_player_with_id(1, "Host".to_string());
+        let hr = unsafe { crate::get_player_caps_impl(std::ptr::null_mut(), 1, &mut caps, 0) };
+        assert_eq!(hr, HResult::E_INVALIDARG.0, "bad dwSize for real player");
+        caps.dw_size = 40;
+        let hr = unsafe { crate::get_player_caps_impl(std::ptr::null_mut(), 1, &mut caps, 0) };
+        assert_eq!(hr, HResult::S_OK.0);
     }
 
     #[test]

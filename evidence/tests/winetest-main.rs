@@ -139,30 +139,21 @@ fn main() {
 
         let s18: Slot18Fn = slot(obj, 18);
         let mut size: u32 = 0;
+        // EV-053 (oracle differential): GetPlayerAddress for a
+        // nonexistent player (id 0, pre-Open) is DPERR_INVALIDPLAYER
+        // on the Microsoft runtime, not a buffer probe. The
+        // success-path checks run after CreatePlayer below.
         let hr = s18(obj, 0, std::ptr::null_mut(), &mut size);
-        check(&format!("slot18 probe hr={hr:#010x} size={size}"), hr == 0x8877001e && size == 105);
-        let mut buf = vec![0u8; 128];
-        size = 128;
-        let hr = s18(obj, 0, buf.as_mut_ptr(), &mut size);
-        check(&format!("slot18 fetch hr={hr:#x} size={size}"), hr == 0 && size == 105);
-        let total = u32::from_le_bytes(buf[20..24].try_into().unwrap());
-        let sp_d1 = u32::from_le_bytes(buf[24..28].try_into().unwrap());
-        let modem_d1 = u32::from_le_bytes(buf[60..64].try_into().unwrap());
-        let modem_len = u32::from_le_bytes(buf[76..80].try_into().unwrap());
-        check(&format!("chunks total={total} sp={sp_d1:#x} modem={modem_d1:#x} mlen={modem_len}"),
-            total == 105 && sp_d1 == 0x07d916c0 && modem_d1 == 0xf6dcc200 && modem_len == 25);
-        check("modem payload double-NUL", &buf[80..103] == b"Direct Cable Connection" && buf[103] == 0 && buf[104] == 0);
+        check(&format!("slot18 preopen badid hr={hr:#010x}"), hr == 0x88770096);
 
         let s19: Slot19Fn = slot(obj, 19);
         let mut caps = [0u32; 10];
         caps[0] = 40;
+        // EV-053 (oracle differential): GetPlayerCaps for a
+        // nonexistent player pre-Open returns 0x88770005 on the
+        // Microsoft runtime (existence precedes dwSize validation).
         let hr = s19(obj, 1, caps.as_mut_ptr(), 0);
-        check(&format!("slot19 caps hr={hr:#x} size={} maxbuf={:#x} maxplayers={:#x}",
-            caps[0], caps[2], caps[4]), hr == 0 && caps[0] == 40 && caps[2] == u32::MAX && caps[4] == 0x10000);
-        let mut caps2 = [0u32; 10];
-        caps2[0] = 39;
-        let hr = s19(obj, 1, caps2.as_mut_ptr(), 0);
-        check(&format!("slot19 badsize hr={hr:#010x}"), hr == 0x80070057);
+        check(&format!("slot19 preopen hr={hr:#010x}"), hr == 0x88770005);
 
         let s14: Slot14Fn = slot(obj, 14);
         let mut sz: u32 = 0;
@@ -217,6 +208,32 @@ fn main() {
         let mut nm2 = mkname(b"Second\0");
         let hr = cp(obj, &mut pid2, nm2.as_mut_ptr() as *mut u8, std::ptr::null_mut(), std::ptr::null_mut(), 0, 0);
         check(&format!("slot6 CreatePlayer2 hr={hr:#x} id={pid2}"), hr == 0 && pid2 == 2);
+        // EV-053: success-path slot18/19 probes with a real player id
+        // (oracle differential, TEST-002 — oracle values recorded raw
+        // in the CHECK lines; ours must match its own expectations).
+        let mut buf = vec![0u8; 128];
+        size = 0;
+        let hr = s18(obj, pid1, std::ptr::null_mut(), &mut size);
+        check(&format!("slot18 probe hr={hr:#010x} size={size}"), hr == 0x8877001e && size == 105);
+        size = 128;
+        let hr = s18(obj, pid1, buf.as_mut_ptr(), &mut size);
+        check(&format!("slot18 fetch hr={hr:#x} size={size}"), hr == 0 && size == 105);
+        let total = u32::from_le_bytes(buf[20..24].try_into().unwrap());
+        let sp_d1 = u32::from_le_bytes(buf[24..28].try_into().unwrap());
+        let modem_d1 = u32::from_le_bytes(buf[60..64].try_into().unwrap());
+        let modem_len = u32::from_le_bytes(buf[76..80].try_into().unwrap());
+        check(&format!("chunks total={total} sp={sp_d1:#x} modem={modem_d1:#x} mlen={modem_len}"),
+            total == 105 && sp_d1 == 0x07d916c0 && modem_d1 == 0xf6dcc200 && modem_len == 25);
+        check("modem payload double-NUL", &buf[80..103] == b"Direct Cable Connection" && buf[103] == 0 && buf[104] == 0);
+        let hr = s19(obj, pid1, caps.as_mut_ptr(), 0);
+        check(&format!("slot19 caps hr={hr:#x} size={} maxbuf={:#x} maxplayers={:#x}",
+            caps[0], caps[2], caps[4]), hr == 0 && caps[0] == 40 && caps[2] == u32::MAX && caps[4] == 0x10000);
+        let mut caps2 = [0u32; 10];
+        caps2[0] = 39;
+        let hr = s19(obj, pid1, caps2.as_mut_ptr(), 0);
+        check(&format!("slot19 badsize hr={hr:#010x}"), hr == 0x80070057);
+        let hr = s19(obj, 999, caps.as_mut_ptr(), 0);
+        check(&format!("slot19 badid hr={hr:#010x}"), hr == 0x88770005);
         let gpn: GetPlayerNameFn = slot(obj, 21);
         let mut nsize: u32 = 0;
         let hr = gpn(obj, pid1, std::ptr::null_mut(), &mut nsize);
@@ -258,6 +275,11 @@ fn main() {
         let mut lobby: *mut u8 = std::ptr::null_mut();
         let hr = ci(fac, std::ptr::null_mut(), &IID_LOBBY3, &mut lobby);
         check(&format!("Factory.CreateInstance(Lobby3) hr={hr:#x}"), hr == 0 && !lobby.is_null() && lobby != obj);
+        // EV-053: guard the lobby derefs — on the Microsoft runtime
+        // without CoInitialize the factory path fails (0x800401f0)
+        // and lobby stays null; the harness must not crash there so
+        // the differential still covers every later check.
+        if !lobby.is_null() {
         let lqi: QiFn = slot(lobby, 0);
         let mut lout: *mut u8 = std::ptr::null_mut();
         let hr = lqi(lobby, &IID_LOBBY3, &mut lout);
@@ -271,6 +293,7 @@ fn main() {
             &format!("Lobby slot5 EnumAddress hr={hr:#x} chunks={}", ADDR_COUNT.load(Ordering::SeqCst)),
             hr == 0 && ADDR_COUNT.load(Ordering::SeqCst) == 3,
         );
+        }
         let close_fn: CloseFn = slot(obj, 4);
         let hr = close_fn(obj);
         ENUM_COUNT.store(0, Ordering::SeqCst);

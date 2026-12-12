@@ -6,8 +6,13 @@
 // Microsoft runtime on the same machine). LoadLibrary-based like
 // winetest-main.rs; slot numbers mirror it.
 use std::ffi::CString;
+use std::io::Write;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Instant;
+
+fn flush_out() {
+    let _ = std::io::stdout().flush();
+}
 
 #[link(name = "kernel32")]
 unsafe extern "system" {
@@ -77,6 +82,7 @@ fn main() {
         let dll = LoadLibraryA(cpath.as_ptr() as *const u8);
         if dll.is_null() {
             println!("PERF_FAIL LoadLibrary");
+            flush_out();
             std::process::exit(1);
         }
         let create: CreateFn =
@@ -85,8 +91,11 @@ fn main() {
         let hr = create(&TCPIP as *const G as *const u8, &mut obj, std::ptr::null_mut());
         if hr != 0 || obj.is_null() {
             println!("PERF_FAIL DirectPlayCreate hr={hr:#x}");
+            flush_out();
             std::process::exit(1);
         }
+        println!("PERF_STAGE create ok");
+        flush_out();
         // Open(CREATE) with a minimal desc (mirrors winetest-main).
         let sess_name = b"PerfRoom\0";
         let mut desc = [0u32; 20];
@@ -97,8 +106,11 @@ fn main() {
         let hr = open_fn(obj, desc.as_mut_ptr() as *mut u8, 2);
         if hr != 0 {
             println!("PERF_FAIL Open hr={hr:#x}");
+            flush_out();
             std::process::exit(1);
         }
+        println!("PERF_STAGE open ok");
+        flush_out();
         let cp: CreatePlayerFn = slot(obj, 6);
         let pname = b"Perf\0";
         let p = pname.as_ptr() as usize;
@@ -118,8 +130,11 @@ fn main() {
         );
         if hr != 0 || me == 0 {
             println!("PERF_FAIL CreatePlayer hr={hr:#x} id={me}");
+            flush_out();
             std::process::exit(1);
         }
+        println!("PERF_STAGE createplayer ok id={me}");
+        flush_out();
         let send_fn: SendFn = slot(obj, 26);
         let recv_fn: ReceiveFn = slot(obj, 25);
         let ep: EnumPlayersFn = slot(obj, 12);

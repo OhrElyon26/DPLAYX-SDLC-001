@@ -175,7 +175,7 @@ jobs:
           $ol = @(NormLines .\oracle-smoke.txt)
           $ul = @(NormLines .\ours-smoke.txt)
           $diff = @(Compare-Object $ol $ul)
-          $diff | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" } | Set-Content differential.txt
+          $diff | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" } | Out-File -Encoding utf8 differential.txt
           Write-Host "DIFF_LINES $($diff.Count) oracle_checks=$($ol.Count) ours_checks=$($ul.Count)"
           Get-Content .\oracle-smoke.txt | Select-String 'FAILS=' | ForEach-Object { Write-Host "ORACLE_$_" }
           Get-Content .\ours-smoke.txt | Select-String 'FAILS=' | ForEach-Object { Write-Host "OURS_$_" }
@@ -184,15 +184,20 @@ jobs:
           Get-Content .\perf-oracle.txt
           Get-Content .\perf-ours.txt
           $dllAbs = (Resolve-Path .\ours-dplayx.dll).Path
+          $oracleDll = 'C:\Windows\SysWOW64\dplayx.dll'
           & C:\Windows\SysWOW64\reg.exe query 'HKLM\Software\Classes\CLSID\{D1EB6D20-8923-11D0-9D97-00A0C90A43CB}\InprocServer32' > activation-reg.txt 2>&1
-          & .\oracle-work\regtest.exe $dllAbs hklm-install > activation-install.txt 2>&1
-          Write-Host "HKLM_INSTALL_EXIT $LASTEXITCODE"
-          & C:\Windows\SysWOW64\reg.exe query 'HKLM\Software\Classes\CLSID\{D1EB6D20-8923-11D0-9D97-00A0C90A43CB}\InprocServer32' >> activation-reg.txt 2>&1
-          & .\oracle-work\comtest.exe > activation-comtest.txt 2>&1
-          Get-Content .\activation-comtest.txt
-          & .\oracle-work\regtest.exe $dllAbs hklm-restore > activation-restore.txt 2>&1
-          Write-Host "HKLM_RESTORE_EXIT $LASTEXITCODE"
-          & C:\Windows\SysWOW64\reg.exe query 'HKLM\Software\Classes\CLSID\{D1EB6D20-8923-11D0-9D97-00A0C90A43CB}\InprocServer32' >> activation-reg.txt 2>&1
+          try {
+            Copy-Item $oracleDll .\oracle-backup.dll -Force -ErrorAction Stop
+            Copy-Item $dllAbs $oracleDll -Force -ErrorAction Stop
+            Write-Host 'SWAP_OK ours copied into SysWOW64'
+            & .\oracle-work\comtest.exe > activation-comtest.txt 2>&1
+            Get-Content .\activation-comtest.txt
+            Copy-Item .\oracle-backup.dll $oracleDll -Force -ErrorAction Stop
+            Write-Host 'SWAP_RESTORED oracle dll restored'
+          } catch {
+            Write-Host "SWAP_FAIL $($_.Exception.Message)"
+            try { Copy-Item .\oracle-backup.dll $oracleDll -Force -ErrorAction Stop; Write-Host 'SWAP_RESTORE_ATTEMPTED' } catch { Write-Host "SWAP_RESTORE_FAIL $($_.Exception.Message)" }
+          }
           Write-Host ORACLE_JOB_DONE
           exit 0
 
@@ -209,5 +214,4 @@ jobs:
             perf-ours.txt
             activation-comtest.txt
             activation-reg.txt
-            activation-install.txt
           if-no-files-found: warn

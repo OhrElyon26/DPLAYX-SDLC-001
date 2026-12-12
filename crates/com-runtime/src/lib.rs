@@ -273,24 +273,31 @@ unsafe fn get_caps_impl(_this: *mut c_void, caps: *mut DpCaps, flags: u32) -> u3
 /// Slot 18 GetPlayerAddress: DPADDRESS chunk list, never DPCAPS (EV-003).
 pub unsafe extern "system" fn get_player_address(
     _this: *mut c_void,
-    _id: u32,
+    id: u32,
     data: *mut c_void,
     size: *mut u32,
 ) -> u32 {
     // Panic containment (EV-034, REQ-ABI-005): vtable slots are
     // entry points too — never unwind across the ABI boundary.
-    catch_ffi(|| unsafe { get_player_address_impl(_this, _id, data, size) })
+    catch_ffi(|| unsafe { get_player_address_impl(_this, id, data, size) })
 }
 
 unsafe fn get_player_address_impl(
     _this: *mut c_void,
-    _id: u32,
+    id: u32,
     data: *mut c_void,
     size: *mut u32,
 ) -> u32 {
     let Some(have) = (unsafe { read_u32(size) }) else {
         return HResult::E_INVALIDARG.0;
     };
+    // EV-053 (oracle differential, TEST-002): the Microsoft runtime
+    // returns DPERR_INVALIDPLAYER for a nonexistent player id
+    // (observed id=0 pre-Open, hr=0x88770096) instead of the
+    // catalogue address blob. Existence precedes the size probe.
+    if !session::player_exists(id) {
+        return hresults::DPERR_INVALIDPLAYER.0;
+    }
     if data.is_null() || (have as usize) < ADDRESS_LIST_SIZE {
         unsafe { write_u32(size, ADDRESS_LIST_SIZE as u32) };
         return hresults::DPERR_BUFFERTOOSMALL.0;
@@ -306,16 +313,23 @@ unsafe fn get_player_address_impl(
 /// with only bit0 permitted, else E_INVALIDARG (EV-016).
 pub unsafe extern "system" fn get_player_caps(
     _this: *mut c_void,
-    _id: u32,
+    id: u32,
     caps: *mut DpCaps,
     flags: u32,
 ) -> u32 {
     // Panic containment (EV-034, REQ-ABI-005): vtable slots are
     // entry points too — never unwind across the ABI boundary.
-    catch_ffi(|| unsafe { get_player_caps_impl(_this, _id, caps, flags) })
+    catch_ffi(|| unsafe { get_player_caps_impl(_this, id, caps, flags) })
 }
 
-unsafe fn get_player_caps_impl(_this: *mut c_void, _id: u32, caps: *mut DpCaps, flags: u32) -> u32 {
+unsafe fn get_player_caps_impl(_this: *mut c_void, id: u32, caps: *mut DpCaps, flags: u32) -> u32 {
+    // EV-053 (oracle differential, TEST-002): nonexistent player
+    // returns 0x88770005 on the Microsoft runtime (observed pre-Open
+    // and for the bad-size probe, so existence precedes dwSize
+    // validation). Catalogue name for the value: DPERR_ALREADYINITIALIZED.
+    if !session::player_exists(id) {
+        return hresults::DPERR_ALREADYINITIALIZED.0;
+    }
     if caps.is_null() || (flags & !1) != 0 {
         return HResult::E_INVALIDARG.0;
     }
